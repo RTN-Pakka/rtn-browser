@@ -16,24 +16,37 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2
 </head>
 <body>
 <style>
-.shell{background:var(--shell);border-radius:18px 18px 48px 18px;padding:20px 20px 24px;width:min(100%,760px)}
-.screen{background:#0d120b;border-radius:8px;padding:10px;aspect-ratio:3/2;display:flex}
+.shell{background:var(--shell);border-radius:18px 18px 48px 18px;padding:20px 20px 24px;width:min(100%,1000px,calc((100vh - 120px)*1.5 + 40px))}
+.screen{background:#0d120b;border-radius:8px;padding:8px;aspect-ratio:3/2;display:flex}
 #game{flex:1;display:flex;align-items:center;justify-content:center}
 #game canvas{image-rendering:pixelated}
 .label{font-size:13px;margin:14px 4px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .label b{color:var(--accent);font-weight:400}
-.pad{display:none;grid-template:repeat(3,52px)/repeat(3,52px);gap:4px;margin:18px auto 0;width:max-content}
-.pad button{font:inherit;font-size:16px;border:0;border-radius:10px;background:#2a2a28;color:#eee;touch-action:none}
-.pad button:focus-visible{outline:3px solid var(--accent)}
-@media (pointer:coarse){.pad{display:grid}}
+.controls{display:none;justify-content:space-between;align-items:center;margin:18px 6px 0}
+.pad{display:grid;grid-template:repeat(3,58px)/repeat(3,58px);gap:2px}
+.controls button{font:inherit;font-size:18px;border:0;background:#2a2a28;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad button{border-radius:10px}
+.pad button:active,.abtn:active{background:#4a4a44}
+.abtn{width:84px;height:84px;border-radius:50%;background:#8c2f3c!important;font-size:22px!important;margin-right:8px}
+.controls button:focus-visible{outline:3px solid var(--accent)}
+@media (pointer:coarse){
+  body{padding:6px;align-items:flex-start}
+  .shell{width:100%;padding:8px 8px 20px;border-radius:14px 14px 36px 14px}
+  .screen{padding:4px;border-radius:6px}
+  .label{font-size:11px;margin:10px 4px 0}
+  .controls{display:flex}
+}
 </style>
 <div class="shell">
   <div class="screen"><div id="game"></div></div>
-  <div class="label"><span>Hinterlands · <b>meadows</b></span><span id="pos">click the screen · arrows move · space reads and selects</span></div>
-  <div class="pad" aria-label="Movement pad">
-    <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
-    <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
-    <span></span><button data-d="down" aria-label="Down">▼</button><button data-a aria-label="Read or interact">A</button>
+  <div class="label"><span>Hinterlands · <b>farmyard</b></span><span id="pos">click the screen · arrows move · space reads and selects</span></div>
+  <div class="controls">
+    <div class="pad" aria-label="Movement pad">
+      <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
+      <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
+      <span></span><button data-d="down" aria-label="Down">▼</button><span></span>
+    </div>
+    <button class="abtn" data-a aria-label="Read or interact">A</button>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -43,7 +56,7 @@ const TILE=16, SPEED=64, FEET=12, DIRS=['south','north','west','east'], FONT='"P
 const touch={up:false,down:false,left:false,right:false};
 const bus=new EventTarget();
 const emit=(n,d)=>bus.dispatchEvent(new CustomEvent(n,{detail:d}));
-document.querySelectorAll('.pad button').forEach(b=>{
+document.querySelectorAll('.controls button').forEach(b=>{
   const d=b.dataset.d;
   if(d){
     const off=()=>touch[d]=false;
