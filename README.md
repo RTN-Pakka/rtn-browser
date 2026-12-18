@@ -1,0 +1,40 @@
+# RTN browser game
+
+A retro handheld-style browser game inspired by Road to the North. Built with Phaser 3, with maps made in Tiled.
+
+Play: https://rtn-pakka.github.io/rtn-browser/
+
+## Run locally
+
+```
+python3 -m http.server
+```
+
+Then open http://localhost:8000. Opening `index.html` directly doesn't work, because the browser blocks loading the map files.
+
+## Folders
+
+- `index.html`: the whole game
+- `maps/`: Tiled maps exported as JSON (`farmyard.json`, `meadows.json`). Keep the `.tmx` source files here too.
+- `tilesets/`: tileset PNGs; `tilesets/custom_sets/` has the shared `.tsx` tilesets with the `solid` markings
+- `sprites/`: `hero_walk.png` (map character, 32 × 32 frames, rows south/north/west/east, columns idle + 6 walk frames), `hero_back.png` (battle), `goose.png`, `melis_<direction>.png`
+
+## Names the game understands in Tiled
+
+| What | How |
+| --- | --- |
+| Tile layers | `ground`, `details`; `above` is drawn over the player |
+| Blocking tiles | custom bool property `solid = true` on the tile in the tileset |
+| Invisible walls | rectangles on an object layer `collision` |
+| Tall grass (encounters) | rectangles on an object layer `grass` |
+| Exits | rectangles on an object layer `exit`/`exits`, named after the target map |
+| Start point | a point named `spawn` (new game starts in the farmyard) |
+| Arrival point | a point named `from_<map>` (optional; otherwise next to the exit back) |
+| Signs | rectangles on an object layer `signs`, string property `text` |
+| NPCs | points on an object layer `npc`, named after the sprite (`melis`), property `text` with lines separated by `|` |
+
+New maps also need their name added to `MAPS` near the top of the script in `index.html`.
+
+## Credits
+
+Tilesets: [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by Pixel-boy and AAA (CC0). Characters and the goose: made with PixelLab.

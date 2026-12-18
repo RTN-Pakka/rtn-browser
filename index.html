@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meadows walking test</title>
+<meta name="claude:search" content="A test build of a retro handheld-style browser game. A small pixel-art hunter walks around a grassy meadow map built in the Tiled editor, reads signposts, and meets an angry goose in the tall grass, which starts a turn-based battle with a menu of attacks, berries and fleeing. Arrow keys, WASD or the on-screen pad. A top-down RPG prototype like early Game Boy Advance games.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2f4a2a,#141d12);--shell:light-dark(#e9dfc6,#3a3628);--ink:light-dark(#1d2418,#ece4cc);--accent:#e8a33d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2P",system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+</head>
+<body>
+<style>
+.shell{background:var(--shell);border-radius:18px 18px 48px 18px;padding:20px 20px 24px;width:min(100%,760px)}
+.screen{background:#0d120b;border-radius:8px;padding:10px;aspect-ratio:3/2;display:flex}
+#game{flex:1;display:flex;align-items:center;justify-content:center}
+#game canvas{image-rendering:pixelated}
+.label{font-size:13px;margin:14px 4px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.label b{color:var(--accent);font-weight:400}
+.pad{display:none;grid-template:repeat(3,52px)/repeat(3,52px);gap:4px;margin:18px auto 0;width:max-content}
+.pad button{font:inherit;font-size:16px;border:0;border-radius:10px;background:#2a2a28;color:#eee;touch-action:none}
+.pad button:focus-visible{outline:3px solid var(--accent)}
+@media (pointer:coarse){.pad{display:grid}}
+</style>
+<div class="shell">
+  <div class="screen"><div id="game"></div></div>
+  <div class="label"><span>Hinterlands · <b>meadows</b></span><span id="pos">click the screen · arrows move · space reads and selects</span></div>
+  <div class="pad" aria-label="Movement pad">
+    <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
+    <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
+    <span></span><button data-d="down" aria-label="Down">▼</button><button data-a aria-label="Read or interact">A</button>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>
+{
+const TILE=16, SPEED=64, FEET=12, DIRS=['south','north','west','east'], FONT='"Press Start 2P"';
+const touch={up:false,down:false,left:false,right:false};
+const bus=new EventTarget();
+const emit=(n,d)=>bus.dispatchEvent(new CustomEvent(n,{detail:d}));
+document.querySelectorAll('.pad button').forEach(b=>{
+  const d=b.dataset.d;
+  if(d){
+    const off=()=>touch[d]=false;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();touch[d]=true;emit('dir',d)});
+    b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+  }else b.addEventListener('pointerdown',e=>{e.preventDefault();emit('act')});
+});
+const saved=window.claude?.hot?.data??{};
+const hero={hp:saved.hp??30,max:30,berries:saved.berries??3,feathers:saved.feathers??0};
+const KEYDIR={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+const ACT=['Space','Enter','KeyE'];
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+function msgBox(scene){
+  const box=scene.add.rectangle(4,120,232,36,0x10140c,0.9).setOrigin(0).setStrokeStyle(1,0xe8dfc6).setScrollFactor(0).setDepth(10).setVisible(false);
+  const txt=scene.add.text(10,126,'',{fontFamily:FONT,fontSize:'8px',color:'#fff',lineSpacing:4,wordWrap:{width:220}}).setScrollFactor(0).setDepth(11).setVisible(false);
+  return {box,txt,show(t,y=120){box.setY(y).setVisible(true);txt.setY(y+6).setText(t).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
+}
+
+const MAPS=['farmyard','meadows'], START='farmyard';
+const join=(base,rel)=>{const p=base.split('/').slice(0,-1);rel.split('/').forEach(x=>x==='..'?p.pop():x!=='.'&&p.push(x));return p.join('/')};
+function embedTsx(ts,xml,file){
+  const t=xml.querySelector('tileset'),img=t.querySelector(':scope>image'),a=(e,n)=>e.getAttribute(n);
+  Object.assign(ts,{name:a(t,'name'),tilewidth:+a(t,'tilewidth'),tileheight:+a(t,'tileheight'),tilecount:+a(t,'tilecount'),columns:+a(t,'columns'),margin:+(a(t,'margin')||0),spacing:+(a(t,'spacing')||0),
+    image:join(file,a(img,'source')),imagewidth:+a(img,'width'),imageheight:+a(img,'height'),
+    tiles:[...t.querySelectorAll(':scope>tile')].map(e=>({id:+a(e,'id'),properties:[...e.querySelectorAll('property')].map(p=>({name:a(p,'name'),type:a(p,'type')||'string',value:a(p,'type')==='bool'?a(p,'value')==='true':a(p,'value')}))}))});
+  delete ts.source;
+}
+class World extends Phaser.Scene{
+  constructor(){super('World')}
+  init(data){this.mapName=data.map||(MAPS.includes(saved.map)?saved.map:START);this.from=data.from||null;this.fresh=!!data.map;this.face0=data.face}
+  preload(){
+    const key='map:'+this.mapName,file='maps/'+this.mapName+'.json';
+    if(this.cache.tilemap.exists(key))return;
+    this.load.tilemapTiledJSON(key,file);
+    this.load.once('filecomplete-tilemapJSON-'+key,(k,t,d)=>{const m=d.data||d;
+      const img=s=>{const p=s.image.startsWith('tilesets/')?s.image:'tilesets/'+s.image.split(/[\\/]/).pop();if(!this.textures.exists(s.name))this.load.image(s.name,p)};
+      m.tilesets.forEach((s,i)=>{
+        if(s.source){const tf=join(file,s.source),xk='tsx:'+tf;
+          this.load.xml(xk,tf);this.load.once('filecomplete-xml-'+xk,(k2,t2,x)=>{embedTsx(s,x,tf);img(s)});}
+        else img(s);
+      });
+      m.layers.filter(l=>l.type==='objectgroup'&&/npc/i.test(l.name)).forEach(l=>l.objects.forEach(o=>DIRS.forEach(dd=>this.load.image(o.name+'_'+dd,'sprites/'+o.name+'_'+dd+'.png'))));
+    });
+    this.load.spritesheet('hero','sprites/hero_walk.png',{frameWidth:32,frameHeight:32});
+    this.load.image('goose','sprites/goose.png');
+    this.load.image('heroBack','sprites/hero_back.png');
+  }
+  create(){
+    const map=this.make.tilemap({key:'map:'+this.mapName});
+    map.tilesets.forEach(t=>{if(!t.image&&this.textures.exists(t.name))t.setImage(this.textures.get(t.name))});
+    const sets=map.tilesets.filter(t=>this.textures.exists(t.name)).map(t=>map.addTilesetImage(t.name,t.name));
+    this.walls=this.physics.add.staticGroup();
+    const solid=[];
+    map.layers.forEach(l=>{
+      const layer=map.createLayer(l.name,sets);
+      if(/above/i.test(l.name))layer.setDepth(8);
+      if(/collision/i.test(l.name)){layer.setVisible(false);layer.setCollisionByExclusion([-1])}
+      else layer.setCollisionByProperty({solid:true});
+      solid.push(layer);
+    });
+    this.grass=[];this.exits=[];this.signs=[];const npcs=[],arrive={};let spawn=null;
+    map.objects.forEach(g=>g.objects.forEach(o=>{
+      const r=new Phaser.Geom.Rectangle(o.x,o.y,o.width||TILE,o.height||TILE);
+      if(/npc/i.test(g.name)){npcs.push(o);return}
+      if(/spawn/i.test(o.name)){spawn={x:o.x,y:o.y};return}
+      if(/^from_/i.test(o.name)){arrive[o.name.slice(5).toLowerCase()]={x:o.x,y:o.y};return}
+      if(/exit/i.test(g.name)){this.exits.push({r,name:o.name||'exit'});return}
+      if(/sign/i.test(g.name)){const t=(o.properties||[]).find(p=>p.name==='text');this.signs.push({r,text:t?t.value:(o.name||'...')});return}
+      if(/grass/i.test(g.name)){this.grass.push(r);return}
+      if(/collision/i.test(g.name))this.walls.add(this.add.zone(o.x+r.width/2,o.y+r.height/2,r.width,r.height));
+    }));
+    const prop=(o,n)=>(o.properties||[]).find(p=>p.name===n)?.value;
+    this.npcs=npcs.map(o=>{
+      const s=this.add.image(o.x,o.y,o.name+'_south').setOrigin(0.5,1).setDepth(5+o.y/10000);
+      this.walls.add(this.add.zone(o.x,o.y-3,12,6));
+      const who=prop(o,'speaker')||o.name.charAt(0).toUpperCase()+o.name.slice(1);
+      return {s,key:o.name,x:o.x,y:o.y,who,lines:String(prop(o,'text')||'...').split('|').map(l=>l.trim())};
+    });
+    this.spawn=spawn||{x:map.widthInPixels/2,y:map.heightInPixels/2};
+    let start;
+    if(this.from){
+      let a=arrive[this.from];
+      if(!a){const e=this.exits.find(e=>e.name.toLowerCase()===this.from);
+        if(e){const c={x:e.r.centerX,y:e.r.centerY},mx=map.widthInPixels/2,my=map.heightInPixels/2;
+          a=Math.abs(c.y-my)/my>Math.abs(c.x-mx)/mx?{x:c.x,y:c.y<my?e.r.bottom+18:e.r.top-6}:{x:c.x<mx?e.r.right+12:e.r.left-12,y:c.y+6}}}
+      a=a||this.spawn;start={x:a.x,y:a.y-FEET};
+    }else start=(!this.fresh&&saved.x!=null)?{x:saved.x,y:saved.y}:{x:this.spawn.x,y:this.spawn.y-FEET};
+    this.p=this.physics.add.sprite(start.x,start.y,'hero',0).setDepth(5);
+    this.p.body.setSize(10,6).setOffset(11,25);
+    this.p.setCollideWorldBounds(true);
+    this.physics.world.setBounds(0,0,map.widthInPixels,map.heightInPixels);
+    solid.forEach(l=>this.physics.add.collider(this.p,l));
+    this.physics.add.collider(this.p,this.walls);
+    [['down',0],['up',1],['left',2],['right',3]].forEach(([k,r])=>this.anims.exists(k)||this.anims.create({key:k,frames:[1,2,3,4,5,6].map(c=>({key:'hero',frame:r*7+c})),frameRate:10,repeat:-1}));
+    this.face=this.from?(this.face0||'down'):(saved.face||'down');this.idle();
+    this.cameras.main.setBounds(0,0,map.widthInPixels,map.heightInPixels).startFollow(this.p,true).setRoundPixels(true);
+    if(this.from)this.cameras.main.fadeIn(250);
+    document.querySelector('.label b').textContent=this.mapName;
+    this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D');
+    this.box=msgBox(this);
+    this.lastExit=this.exits.find(e=>e.r.contains(start.x,start.y+FEET));
+    this.steps=0;this.busy=false;this.pos=document.getElementById('pos');this.moved=false;
+    this.input.on('pointerdown',()=>{window.focus();this.game.canvas.focus()});this.game.canvas.tabIndex=0;
+    window.claude?.hot?.snapshot(()=>({map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,berries:hero.berries,feathers:hero.feathers}));
+    if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;this.cameras.main.fadeIn(250);this.hud()})}
+  }
+  idle(){this.p.anims.stop();this.p.setFrame({down:0,up:7,left:14,right:21}[this.face])}
+  hud(){this.pos.textContent='HP '+hero.hp+'/'+hero.max+' · berries '+hero.berries+' · feathers '+hero.feathers}
+  act(){
+    if(this.dialog){this.dialog.i++;this.dialog.i<this.dialog.lines.length?this.box.show(this.dialog.who+': '+this.dialog.lines[this.dialog.i],this.dialog.y):this.endTalk();return}
+    if(this.busy)return;
+    const d={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[this.face];
+    const x=this.p.x+d[0]*12,y=this.p.y+FEET+d[1]*12;
+    const s=this.signs.find(s=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(s.r),4,4).contains(x,y));
+    if(s){this.say(s.text);return}
+    const n=this.npcs.find(n=>Math.hypot(n.x-x,n.y-6-y)<18);
+    if(n)this.talk(n);
+  }
+  talk(n){
+    const dx=this.p.x-n.x,dy=this.p.y+FEET-n.y;
+    n.s.setTexture(n.key+'_'+(Math.abs(dx)>Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north')));
+    this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);clearTimeout(n.back);
+    const top=this.p.y-this.cameras.main.worldView.y>80;
+    this.dialog={n,who:n.who,lines:n.lines,i:0,y:top?4:120};
+    this.box.show(n.who+': '+n.lines[0],this.dialog.y);
+  }
+  endTalk(){const n=this.dialog.n;this.dialog=null;this.box.hide();this.busy=false;n.back=setTimeout(()=>n.s.setTexture(n.key+'_south'),1500)}
+  say(t){const top=this.p.y-this.cameras.main.worldView.y>80;this.box.show(t,top?4:120);clearTimeout(this.t);this.t=setTimeout(()=>this.box.hide(),2600)}
+  respawn(){this.scene.restart({map:START})}
+  go(name){
+    this.busy=true;this.p.body.setVelocity(0);this.p.anims.stop();const f=this.face;
+    this.cameras.main.fadeOut(250);
+    this.cameras.main.once('camerafadeoutcomplete',()=>this.scene.restart({map:name,from:this.mapName,face:f}));
+  }
+  encounter(){
+    this.busy=true;this.p.body.setVelocity(0);this.idle();this.box.hide();
+    this.cameras.main.flash(300,255,255,255);
+    this.time.delayedCall(350,()=>{this.scene.pause();this.scene.launch('Battle')});
+  }
+  update(){
+    if(this.busy)return;
+    const k=this.keys,b=this.p.body;
+    const L=k.LEFT.isDown||k.A.isDown||touch.left,R=k.RIGHT.isDown||k.D.isDown||touch.right;
+    const U=k.UP.isDown||k.W.isDown||touch.up,D=k.DOWN.isDown||k.S.isDown||touch.down;
+    let vx=(R?1:0)-(L?1:0),vy=(D?1:0)-(U?1:0);
+    this.p.setDepth(5+(this.p.y+FEET)/10000);
+    if(vx&&vy){vx*=Math.SQRT1_2;vy*=Math.SQRT1_2}
+    b.setVelocity(vx*SPEED,vy*SPEED);
+    if(vx||vy){
+      this.moved=true;
+      this.face=Math.abs(vx)>Math.abs(vy)?(vx>0?'right':'left'):(vy>0?'down':'up');
+      this.p.anims.play(this.face,true);
+      const fx=this.p.x,fy=this.p.y+FEET;
+      if(this.grass.some(r=>r.contains(fx,fy))&&++this.steps>45&&Math.random()<0.015){this.steps=0;this.encounter();return}
+      const ex=this.exits.find(e=>e.r.contains(fx,fy));
+      if(ex&&this.lastExit!==ex){if(MAPS.includes(ex.name.toLowerCase())){this.go(ex.name.toLowerCase());return}this.say('The way to '+ex.name.replace(/_/g,' ')+' is not open yet.')}
+      this.lastExit=ex;
+    }else this.idle();
+    if(this.moved)this.hud();
+  }
+}
+
+class Battle extends Phaser.Scene{
+  constructor(){super('Battle')}
+  create(){
+    const W=240;
+    this.add.rectangle(0,0,W,44,0xbfe3f2).setOrigin(0);
+    for(let x=-4;x<W+8;x+=13)this.add.circle(x,44,9+((x*7)%5),0x3f7f35);
+    this.add.rectangle(0,44,W,116,0x9acb66).setOrigin(0);
+    for(let i=0;i<40;i++)this.add.rectangle((i*37)%W,50+(i*23)%68,2,3,0x7fb04f);
+    this.add.ellipse(180,80,96,22,0x6fa544);
+    this.add.ellipse(64,132,150,36,0x6fa544);
+    this.foe={name:'Angry goose',hp:18,max:18,rage:0};
+    this.goose=this.add.image(180,58,'goose').setFlipX(false);
+    this.hunter=this.textures.exists('heroBack')?this.add.image(64,150,'heroBack').setOrigin(0.5,1).setScale(2).setDepth(1):this.add.image(62,98,'hunter',1).setScale(3);
+    this.tweens.add({targets:this.goose,y:55,duration:600,yoyo:true,repeat:-1,ease:'Sine.inOut'});
+    this.foeBar=this.panel(6,6,this.foe.name);
+    this.heroBar=this.panel(126,88,'Hunter',true);
+    this.box=msgBox(this);this.box.box.setFillStyle(0x10140c,1);
+    this.opts=['Strike','Aimed shot','Berries','Flee'];
+    this.optT=this.opts.map((o,i)=>this.add.text(20+(i%2)*110,128+Math.floor(i/2)*14,o,{fontFamily:FONT,fontSize:'8px',color:'#fff'}).setDepth(12).setVisible(false).setInteractive().on('pointerdown',()=>{if(this.state==='menu'){this.cur=i;this.pick()}}));
+    this.arrow=this.add.text(0,0,'>',{fontFamily:FONT,fontSize:'8px',color:'#e8a33d'}).setDepth(12).setVisible(false);
+    this.cur=0;this.state='busy';
+    this.refresh();
+    this.cameras.main.fadeIn(300);
+    this.onDir=e=>this.move(e.detail);this.onAct=()=>this.pick();
+    bus.addEventListener('dir',this.onDir);bus.addEventListener('act',this.onAct);
+    this.input.keyboard.on('keydown',e=>{if(KEYDIR[e.code])this.move(KEYDIR[e.code]);else if(ACT.includes(e.code))this.pick()});
+    this.events.once('shutdown',()=>{bus.removeEventListener('dir',this.onDir);bus.removeEventListener('act',this.onAct)});
+    this.say(['An angry goose bursts out of the grass!'],()=>this.menu());
+  }
+  panel(x,y,name,showNum){
+    this.add.rectangle(x,y,108,26,0x10140c,0.88).setOrigin(0).setStrokeStyle(1,0xe8dfc6);
+    this.add.text(x+6,y+4,name,{fontFamily:FONT,fontSize:'8px',color:'#fff'});
+    this.add.rectangle(x+6,y+16,96,5,0x3a3a36).setOrigin(0);
+    const bar=this.add.rectangle(x+6,y+16,96,5,0x5cc65c).setOrigin(0);
+    const num=showNum?this.add.text(x+102,y+4,'',{fontFamily:FONT,fontSize:'8px',color:'#e8dfc6'}).setOrigin(1,0):null;
+    return {bar,num};
+  }
+  setBar(p,hp,max){
+    const f=Math.max(0,hp)/max;
+    this.tweens.add({targets:p.bar,width:96*f,duration:300});
+    p.bar.fillColor=f>0.5?0x5cc65c:f>0.2?0xe8c13d:0xd9483b;
+    if(p.num)p.num.setText(Math.max(0,hp)+'/'+max);
+  }
+  refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.optT[2].setText('Berries x'+hero.berries)}
+  menu(){
+    this.state='menu';this.box.show('',120);
+    this.optT.forEach(t=>t.setVisible(true));this.arrow.setVisible(true);this.move();
+  }
+  move(d){
+    if(this.state!=='menu')return;
+    if(d==='left'||d==='right')this.cur^=1;
+    if(d==='up'||d==='down')this.cur^=2;
+    const t=this.optT[this.cur];this.arrow.setPosition(t.x-10,t.y);
+  }
+  say(lines,then){
+    this.state='busy';this.optT.forEach(t=>t.setVisible(false));this.arrow.setVisible(false);
+    const next=i=>{if(i>=lines.length){then&&then();return}
+      const l=lines[i];if(typeof l==='function'){l();next(i+1);return}
+      this.box.show(l,120);this.time.delayedCall(1100,()=>next(i+1))};
+    next(0);
+  }
+  hit(target,flip){
+    this.tweens.add({targets:target,alpha:0.2,duration:80,yoyo:true,repeat:3});
+    if(flip)this.cameras.main.shake(180,0.012);
+  }
+  lunge(target,dx,dy){this.tweens.add({targets:target,x:target.x+dx,y:target.y+dy,duration:110,yoyo:true})}
+  pick(){
+    if(this.state!=='menu')return;
+    const f=this.foe,o=this.opts[this.cur];
+    if(o==='Strike'){const d=rnd(4,7);
+      this.say([()=>this.lunge(this.hunter,14,-8),'You strike with your knife!',()=>{f.hp-=d;this.hit(this.goose);this.refresh()},'The goose takes '+d+' damage.'],()=>this.after())}
+    else if(o==='Aimed shot'){const ok=Math.random()<0.7,d=rnd(8,12);
+      this.say(['You steady your aim...',ok?()=>{f.hp-=d;this.hit(this.goose);this.refresh()}:()=>{},ok?'A clean hit! '+d+' damage.':'The goose dodges, honking!'],()=>this.after())}
+    else if(o==='Berries'){
+      if(!hero.berries){this.say(['You have no berries left.'],()=>this.menu());return}
+      const h=Math.min(10,hero.max-hero.hp);hero.berries--;
+      this.say(['You eat a handful of berries.',()=>{hero.hp+=h;this.refresh()},'You recover '+h+' HP.'],()=>this.after())}
+    else{const ok=Math.random()<0.6;
+      this.say([ok?'You back away slowly...':'The goose cuts you off!'],()=>ok?this.end('flee'):this.foeTurn())}
+  }
+  after(){this.foe.hp<=0?this.end('win'):this.foeTurn()}
+  foeTurn(){
+    const f=this.foe,r=Math.random();
+    if(r<0.2&&!f.rage){f.rage=3;this.say(['The goose hisses furiously!','Its next attack will be stronger.'],()=>this.menu());return}
+    const big=r>0.65,d=(big?rnd(4,7):rnd(3,5))+f.rage;f.rage=0;
+    this.say([()=>this.lunge(this.goose,-16,10),big?'The goose slaps you with its wings!':'The goose pecks you!',()=>{hero.hp-=d;this.hit(this.hunter,true);this.refresh()},'You take '+d+' damage.'],()=>hero.hp<=0?this.end('lose'):this.menu())
+  }
+  end(how){
+    const lines={win:[()=>this.tweens.add({targets:this.goose,alpha:0,y:40,duration:500}),'The goose flees, defeated!',()=>{hero.feathers++},'You found a goose feather.'],
+      flee:['You got away safely.'],
+      lose:['The goose chases you off the meadow...',()=>{hero.hp=hero.max},'You wake up at the farmyard gate.']}[how];
+    this.say(lines,()=>{
+      this.state='done';this.cameras.main.fadeOut(300);
+      this.cameras.main.once('camerafadeoutcomplete',()=>{const m=this.scene.get('World');this.scene.stop();if(how==='lose')m.scene.restart({map:START});else this.scene.resume('World')});
+    });
+  }
+}
+
+const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',width:240,height:160,pixelArt:true,backgroundColor:'#0d120b',
+  physics:{default:'arcade'},scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[World,Battle]});
+bus.addEventListener('act',()=>{const m=game.scene.getScene('World');if(m&&game.scene.isActive('World'))m.act()});
+window.addEventListener('keydown',e=>{if(ACT.includes(e.code)&&game.scene.isActive('World')){const m=game.scene.getScene('World');m.act()}});
+window.__game=game;
+}
+</script>
+</body>
+</html>
