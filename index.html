@@ -27,6 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2
 .controls button{font:inherit;font-size:18px;border:0;background:#2a2a28;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none}
 .pad button{border-radius:10px}
 .pad button:active,.abtn:active{background:#4a4a44}
+.ab{display:flex;align-items:center;gap:14px}.bbtn{width:60px;height:60px;border-radius:50%;background:#3d5a2e!important;font-size:18px!important;margin-top:44px}
 .abtn{width:84px;height:84px;border-radius:50%;background:#8c2f3c!important;font-size:22px!important;margin-right:8px}
 .controls button:focus-visible{outline:3px solid var(--accent)}
 @media (pointer:coarse){
@@ -39,14 +40,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2
 </style>
 <div class="shell">
   <div class="screen"><div id="game"></div></div>
-  <div class="label"><span>Hinterlands · <b>farmyard</b></span><span id="pos">click the screen · arrows move · space reads and selects</span></div>
+  <div class="label"><span>Hinterlands · <b>farmyard</b></span><span id="pos">click the screen · arrows move · space reads · B or I opens the bag</span></div>
   <div class="controls">
     <div class="pad" aria-label="Movement pad">
       <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
       <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
       <span></span><button data-d="down" aria-label="Down">▼</button><span></span>
     </div>
-    <button class="abtn" data-a aria-label="Read or interact">A</button>
+    <div class="ab"><button class="bbtn" data-b aria-label="Bag">B</button><button class="abtn" data-a aria-label="Read or interact">A</button></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
@@ -62,7 +63,7 @@ document.querySelectorAll('.controls button').forEach(b=>{
     const off=()=>touch[d]=false;
     b.addEventListener('pointerdown',e=>{e.preventDefault();touch[d]=true;emit('dir',d)});
     b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
-  }else b.addEventListener('pointerdown',e=>{e.preventDefault();emit('act')});
+  }else b.addEventListener('pointerdown',e=>{e.preventDefault();emit(b.dataset.b!==undefined?'bag':'act')});
 });
 const saved=window.claude?.hot?.data??{};
 const hero={hp:saved.hp??30,max:30,berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
@@ -211,7 +212,8 @@ class World extends Phaser.Scene{
     this.lastExit=this.exits.find(e=>e.r.contains(start.x,start.y+FEET));
     this.steps=0;this.busy=false;this.pos=document.getElementById('pos');this.moved=false;
     this.input.on('pointerdown',()=>{window.focus();this.game.canvas.focus()});
-    this.input.keyboard.on('keydown',e=>{if(this.menu&&KEYDIR[e.code])this.menuMove(KEYDIR[e.code])});
+    this.input.keyboard.on('keydown',e=>{if(this.menu&&KEYDIR[e.code])this.menuMove(KEYDIR[e.code]);else if(['KeyB','KeyI','Escape'].includes(e.code))this.bagKey()});
+    const bg=()=>this.bagKey();bus.addEventListener('bag',bg);this.events.once('shutdown',()=>bus.removeEventListener('bag',bg));
     const md=e=>this.menuMove(e.detail);bus.addEventListener('dir',md);this.events.once('shutdown',()=>bus.removeEventListener('dir',md));this.game.canvas.tabIndex=0;
     window.claude?.hot?.snapshot(()=>({map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,gear:hero.gear,flags:hero.flags,taken:hero.taken}));
     if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;if(this.beast){this.beast.destroy();this.beast=null}if(this.bossNpc&&hero.flags[this.bossNpc.key]){const b=this.bossNpc;this.tweens.add({targets:b.s,alpha:0,y:b.s.y-20,duration:600,onComplete:()=>b.s.destroy()});b.z.destroy();this.npcs=this.npcs.filter(n=>n!==b)}this.bossNpc=null;this.cameras.main.fadeIn(250);this.hud()})}
@@ -250,13 +252,37 @@ class World extends Phaser.Scene{
     T(14,140,['scrap '+hero.scrap,'pelts '+hero.pelts,'berries '+hero.berries].join(' · '),'#8a8a80');
     this.menu={kind:'craft',opts,cur:0,C,rows};this.drawMenu();
   }
+  bagKey(){if(!this.scene.isActive())return;if(this.menu&&this.menu.kind==='bag')return this.closeMenu();if(!this.busy&&!this.menu)this.bag()}
+  bag(msg){
+    this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);this.box.hide();
+    const C=this.add.container(0,0).setScrollFactor(0).setDepth(20);
+    C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
+    const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
+    T(14,13,'Bag','#e8a33d');T(224,13,'HP '+hero.hp+'/'+hero.max,hero.hp<hero.max/3?'#e88a6a':'#9fe08a').setOrigin(1,0);
+    const inv=[['Berries',hero.berries,'heal 10 HP each'],['Homestead scrap',hero.scrap,'5 make a nail club'],['Fox pelts',hero.pelts,'3 make a fox fur vest'],['Goose feathers',hero.feathers,'']].filter(r=>r[1]>0);
+    inv.forEach((r,i)=>{T(14,32+i*12,r[0]+' x'+r[1]);if(r[2])T(224,32+i*12,r[2],'#8a8a80').setOrigin(1,0)});
+    if(!inv.length)T(14,32,'Empty','#8a8a80');
+    const gy=36+Math.max(inv.length,1)*12;
+    T(14,gy,'Gear: '+(hero.gear.length?hero.gear.map(g=>GEAR[g].name).join(', '):'none'),'#bfe3a0');
+    const opts=[{l:'Eat berries',f:()=>this.eat()},{l:'Close',f:()=>this.closeMenu()}];
+    const rows=opts.map((o,i)=>({cur:T(14,112+i*12,' '),name:T(24,112+i*12,o.l)}));
+    if(msg)T(14,138,msg,'#e8dfc6');
+    this.menu={kind:'bag',opts,cur:0,C,rows};this.drawMenu();
+  }
+  eat(){
+    let msg;
+    if(!hero.berries)msg='You have no berries.';
+    else if(hero.hp>=hero.max)msg='You are not hungry.';
+    else{const h=Math.min(10,hero.max-hero.hp);hero.berries--;hero.hp+=h;msg='Yum! +'+h+' HP';}
+    const cur=this.menu.cur;this.menu.C.destroy();this.menu=null;this.bag(msg);this.menu.cur=cur;this.drawMenu();this.hud();
+  }
   choice(q,who,onYes,onNo){
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);
     const top=this.p.y-this.cameras.main.worldView.y>80;
     this.menu={kind:'choice',q,who,y:top?4:120,opts:[{l:'Yes',f:onYes},{l:'No',f:onNo}],cur:0};this.drawMenu();
   }
   drawMenu(){const m=this.menu;
-    if(m.kind==='craft'){m.rows.forEach((r,i)=>{r.cur.setText(i===m.cur?'>':' ')});return}
+    if(m.kind==='craft'||m.kind==='bag'){m.rows.forEach((r,i)=>{r.cur.setText(i===m.cur?'>':' ')});return}
     this.box.show(m.who+': '+m.q+'\n'+m.opts.map((o,i)=>(i===m.cur?'> ':'  ')+o.l).join('      '),m.y)}
   menuMove(d){if(!this.menu)return;const m=this.menu,n=m.opts.length;
     if(d==='up'||d==='left')m.cur=(m.cur+n-1)%n;if(d==='down'||d==='right')m.cur=(m.cur+1)%n;this.drawMenu()}
@@ -264,6 +290,7 @@ class World extends Phaser.Scene{
   menuPick(){
     const m=this.menu,o=m.opts[m.cur];
     if(m.kind==='choice'){this.menu=null;this.busy=false;this.box.hide();o.f&&o.f();return}
+    if(m.kind==='bag')return o.f();
     if(!o.k)return this.closeMenu();
     if(o.have)return;
     if(!o.ok){const r=m.rows[m.cur].name;this.tweens.add({targets:r,x:r.x+3,duration:50,yoyo:true,repeat:2});return}
