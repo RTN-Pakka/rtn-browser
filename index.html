@@ -244,13 +244,13 @@ class World extends Phaser.Scene{
     C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,title,'#e8a33d');
-    const rows=opts.map((o,i)=>{const y=32+i*30;
-      if(!o.k)return {cur:T(14,y,' '),name:T(24,y,'Leave')};
-      const name=T(24,y,o.g.name,o.have?'#8a8a80':'#fff');
-      T(24,y+11,o.have?'Already made':o.g.desc,o.have?'#8a8a80':'#bfe3a0');
-      if(!o.have)T(224,y,o.c+' '+NAMES[o.it]+(o.c>1?'s':'')+' ('+hero[o.it]+')',o.ok?'#9fe08a':'#e88a6a').setOrigin(1,0);
+    const SN={scrap:'scrap',pelts:'pelts',feathers:'feathers',berries:'berries'};
+    const rows=opts.map((o,i)=>{const y=32+i*40;
+      if(!o.k)return {cur:T(14,y,' '),name:T(26,y,'Leave')};
+      const name=T(26,y,o.g.name,o.have?'#8a8a80':'#fff');
+      T(26,y+11,o.have?'Already made':o.g.desc,o.have?'#8a8a80':'#bfe3a0');
+      if(!o.have)T(26,y+22,'Cost '+o.c+' '+SN[o.it]+' · have '+hero[o.it],o.ok?'#9fe08a':'#e88a6a');
       return {cur:T(14,y,' '),name}});
-    T(14,140,['scrap '+hero.scrap,'pelts '+hero.pelts,'berries '+hero.berries].join(' · '),'#8a8a80');
     this.menu={kind:'craft',opts,cur:0,C,rows};this.drawMenu();
   }
   bagKey(){if(!this.scene.isActive())return;if(this.menu&&this.menu.kind==='bag')return this.closeMenu();if(!this.busy&&!this.menu)this.bag()}
@@ -260,14 +260,14 @@ class World extends Phaser.Scene{
     C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,'Bag','#e8a33d');T(224,13,'HP '+hero.hp+'/'+hero.max,hero.hp<hero.max/3?'#e88a6a':'#9fe08a').setOrigin(1,0);
-    const inv=[['Berries',hero.berries,'heal 10 HP each'],['Homestead scrap',hero.scrap,'5 make a nail club'],['Fox pelts',hero.pelts,'3 make a fox fur vest'],['Goose feathers',hero.feathers,'']].filter(r=>r[1]>0);
-    inv.forEach((r,i)=>{T(14,32+i*12,r[0]+' x'+r[1]);if(r[2])T(224,32+i*12,r[2],'#8a8a80').setOrigin(1,0)});
-    if(!inv.length)T(14,32,'Empty','#8a8a80');
-    const gy=36+Math.max(inv.length,1)*12;
-    T(14,gy,'Gear: '+(hero.gear.length?hero.gear.map(g=>GEAR[g].name).join(', '):'none'),'#bfe3a0');
+    const inv=[['Berries x'+hero.berries,hero.berries],['Scrap x'+hero.scrap+' (5 = club)',hero.scrap],['Fox pelts x'+hero.pelts+' (3 = vest)',hero.pelts],['Feathers x'+hero.feathers,hero.feathers]].filter(r=>r[1]>0);
+    inv.forEach((r,i)=>T(14,30+i*12,r[0]));
+    if(!inv.length)T(14,30,'Empty','#8a8a80');
+    const gy=34+Math.max(inv.length,1)*12;
+    T(14,gy,'Gear:','#bfe3a0');(hero.gear.length?hero.gear.map(g=>GEAR[g].name):['none']).forEach((g,i)=>T(62,gy+i*12,g,'#bfe3a0'));
     const opts=[{l:'Eat berries',f:()=>this.eat()},{l:'Close',f:()=>this.closeMenu()}];
-    const rows=opts.map((o,i)=>({cur:T(14,112+i*12,' '),name:T(24,112+i*12,o.l)}));
-    if(msg)T(14,138,msg,'#e8dfc6');
+    const rows=opts.map((o,i)=>({cur:T(14,112+i*12,' '),name:T(26,112+i*12,o.l)}));
+    if(msg)T(14,140,msg,'#e8dfc6');
     this.menu={kind:'bag',opts,cur:0,C,rows};this.drawMenu();
   }
   eat(){
