@@ -90,7 +90,7 @@ function msgBox(scene){
   return {box,txt,show(t,y=120){box.setY(y).setVisible(true);txt.setY(y+6).setText(t).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
 }
 
-const MAPS=['farmyard','meadows'], START='farmyard';
+const MAPS=['farmyard','meadows','forest_edge'], START='farmyard';
 const join=(base,rel)=>{const p=base.split('/').slice(0,-1);rel.split('/').forEach(x=>x==='..'?p.pop():x!=='.'&&p.push(x));return p.join('/')};
 function embedTsx(ts,xml,file){
   const t=xml.querySelector('tileset'),img=t.querySelector(':scope>image'),a=(e,n)=>e.getAttribute(n);
@@ -110,7 +110,7 @@ class World extends Phaser.Scene{
       const img=s=>{const p=s.image.startsWith('tilesets/')?s.image:'tilesets/'+s.image.split(/[\\/]/).pop();if(!this.textures.exists(s.name))this.load.image(s.name,p)};
       m.tilesets.forEach((s,i)=>{
         if(s.source){const tf=join(file,s.source),xk='tsx:'+tf;
-          this.load.xml(xk,tf);this.load.once('filecomplete-xml-'+xk,(k2,t2,x)=>{embedTsx(s,x,tf);img(s)});}
+          if(this.cache.xml.exists(xk)){embedTsx(s,this.cache.xml.get(xk),tf);img(s)}else{this.load.xml(xk,tf);this.load.once('filecomplete-xml-'+xk,(k2,t2,x)=>{embedTsx(s,x,tf);img(s)})}}
         else img(s);
       });
       m.layers.filter(l=>l.type==='objectgroup'&&/npc/i.test(l.name)).forEach(l=>l.objects.forEach(o=>DIRS.forEach(dd=>this.load.image(o.name+'_'+dd,'sprites/'+o.name+'_'+dd+'.png'))));
@@ -183,7 +183,7 @@ class World extends Phaser.Scene{
     this.face=this.from?(this.face0||'down'):(saved.face||'down');this.idle();
     this.cameras.main.setBounds(0,0,map.widthInPixels,map.heightInPixels).startFollow(this.p,true).setRoundPixels(true);
     if(this.from)this.cameras.main.fadeIn(250);
-    document.querySelector('.label b').textContent=this.mapName;
+    document.querySelector('.label b').textContent=this.mapName.replace(/_/g,' ');
     this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D');
     this.box=msgBox(this);
     this.lastExit=this.exits.find(e=>e.r.contains(start.x,start.y+FEET));
