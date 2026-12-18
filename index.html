@@ -90,7 +90,7 @@ const FOES={
     loot:()=>{hero.flags.riihitonttu=1;return 'Riihitonttu drops his torch, mutters something very rude, and vanishes into the rafters.'},
     lose:'The smoke is too much. You stagger out of the barn...',
     turn(b,f){f.t=(f.t||0)+1;
-      if(f.t%4===0){b.attack('Riihitonttu swings his BURNING TORCH!',rnd(3,6)*2);return}
+      if(f.t%4===0){b.pose('tonttuTorch');b.attack('Riihitonttu swings his BURNING TORCH!',rnd(3,6)*2);return}
       const r=Math.random();
       b.attack(r<0.5?'Riihitonttu hurls a sooty sheaf at you!':'Riihitonttu kicks you in the shin!',rnd(3,6))}}
 };
@@ -136,6 +136,7 @@ class World extends Phaser.Scene{
     this.load.spritesheet('fox','sprites/fox_walk.png',{frameWidth:32,frameHeight:32});
     this.load.image('heroBack','sprites/hero_back.png');
     this.load.image('tonttuBattle','sprites/riihitonttu_battle.png');
+    this.load.image('tonttuTorch','sprites/riihitonttu_battle_torch.png');
     DIRS.forEach(d=>this.load.image('riihitonttu_'+d,'sprites/riihitonttu_'+d+'.png'));
   }
   create(){
@@ -359,7 +360,9 @@ class Battle extends Phaser.Scene{
     if(p.num)p.num.setText(Math.max(0,hp)+'/'+max);
   }
   refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.opts[2]=this.fire?'Beat flames':'Berries';this.optT[2].setText(this.fire?'Beat flames':'Berries x'+hero.berries);if(this.fireFx)this.fireFx.setVisible(!!this.fire)}
+  pose(k){if(this.textures.exists(k)){this.goose.setTexture(k);this.posed=true}}
   menu(){
+    if(this.posed){this.posed=false;this.goose.setTexture(this.textures.exists(this.def.tex)?this.def.tex:this.def.fallback)}
     this.state='menu';this.box.show('',120);
     this.optT.forEach(t=>t.setVisible(true));this.arrow.setVisible(true);this.move();
   }
