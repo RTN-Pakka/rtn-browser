@@ -233,22 +233,41 @@ class World extends Phaser.Scene{
     if(n){if(n.boss&&!n.lines.length)this.bossFight(n);else this.talk(n)}
   }
   bossFight(n){this.encounter(n.key,null,n)}
-  craftMenu(){
-    this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);
-    const opts=Object.entries(GEAR).map(([k,g])=>{const [it,c]=Object.entries(g.cost)[0];const have=hero.gear.includes(k);
-      return {k,label:g.name+(have?' (made)':' - '+c+' '+NAMES[it]+(c>1?'s':'')+' ('+hero[it]+')'),ok:!have&&hero[it]>=c,it,c,have}});
-    opts.push({k:null,label:'Leave'});
-    this.menu={opts,cur:0};this.drawMenu();
+  craftMenu(title='Workbench'){
+    this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);this.box.hide();
+    const opts=Object.entries(GEAR).map(([k,g])=>{const [it,c]=Object.entries(g.cost)[0];return {k,g,it,c,have:hero.gear.includes(k),ok:hero[it]>=c}});
+    opts.push({k:null});
+    const C=this.add.container(0,0).setScrollFactor(0).setDepth(20);
+    C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
+    const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
+    T(14,13,title,'#e8a33d');
+    const rows=opts.map((o,i)=>{const y=32+i*30;
+      if(!o.k)return {cur:T(14,y,' '),name:T(24,y,'Leave')};
+      const name=T(24,y,o.g.name,o.have?'#8a8a80':'#fff');
+      T(24,y+11,o.have?'Already made':o.g.desc,o.have?'#8a8a80':'#bfe3a0');
+      if(!o.have)T(224,y,o.c+' '+NAMES[o.it]+(o.c>1?'s':'')+' ('+hero[o.it]+')',o.ok?'#9fe08a':'#e88a6a').setOrigin(1,0);
+      return {cur:T(14,y,' '),name}});
+    T(14,140,['scrap '+hero.scrap,'pelts '+hero.pelts,'berries '+hero.berries].join(' · '),'#8a8a80');
+    this.menu={kind:'craft',opts,cur:0,C,rows};this.drawMenu();
   }
-  drawMenu(){const m=this.menu;this.box.box.setSize(232,14+m.opts.length*12);this.box.show(m.opts.map((o,i)=>(i===m.cur?'> ':'  ')+o.label).join('\n'),4)}
-  menuMove(d){if(!this.menu)return;const m=this.menu,n=m.opts.length;if(d==='up')m.cur=(m.cur+n-1)%n;if(d==='down')m.cur=(m.cur+1)%n;this.drawMenu()}
+  choice(q,who,onYes,onNo){
+    this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);
+    const top=this.p.y-this.cameras.main.worldView.y>80;
+    this.menu={kind:'choice',q,who,y:top?4:120,opts:[{l:'Yes',f:onYes},{l:'No',f:onNo}],cur:0};this.drawMenu();
+  }
+  drawMenu(){const m=this.menu;
+    if(m.kind==='craft'){m.rows.forEach((r,i)=>{r.cur.setText(i===m.cur?'>':' ')});return}
+    this.box.show(m.who+': '+m.q+'\n'+m.opts.map((o,i)=>(i===m.cur?'> ':'  ')+o.l).join('      '),m.y)}
+  menuMove(d){if(!this.menu)return;const m=this.menu,n=m.opts.length;
+    if(d==='up'||d==='left')m.cur=(m.cur+n-1)%n;if(d==='down'||d==='right')m.cur=(m.cur+1)%n;this.drawMenu()}
+  closeMenu(t){const m=this.menu;if(m&&m.C)m.C.destroy();this.menu=null;this.busy=false;t?this.say(t):this.box.hide();this.hud()}
   menuPick(){
-    const o=this.menu.opts[this.menu.cur];
-    const close=t=>{this.menu=null;this.box.box.setSize(232,36);this.busy=false;t?this.say(t):this.box.hide();this.hud()};
-    if(!o.k)return close();
-    if(o.have)return close('You already have the '+GEAR[o.k].name.toLowerCase()+'.');
-    if(!o.ok)return close('You need '+o.c+' '+NAMES[o.it]+(o.c>1?'s':'')+' for the '+GEAR[o.k].name.toLowerCase()+'.');
-    hero[o.it]-=o.c;hero.gear.push(o.k);close('You made a '+GEAR[o.k].name.toLowerCase()+'! ('+GEAR[o.k].desc+')');
+    const m=this.menu,o=m.opts[m.cur];
+    if(m.kind==='choice'){this.menu=null;this.busy=false;this.box.hide();o.f&&o.f();return}
+    if(!o.k)return this.closeMenu();
+    if(o.have)return;
+    if(!o.ok){const r=m.rows[m.cur].name;this.tweens.add({targets:r,x:r.x+3,duration:50,yoyo:true,repeat:2});return}
+    hero[o.it]-=o.c;hero.gear.push(o.k);this.closeMenu('You made a '+o.g.name.toLowerCase()+'! ('+o.g.desc+')');
   }
   pick(b){
     const t=picked[b.key];
@@ -264,10 +283,12 @@ class World extends Phaser.Scene{
     n.s.setTexture(n.key+'_'+(Math.abs(dx)>Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north')));
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);clearTimeout(n.back);
     const top=this.p.y-this.cameras.main.worldView.y>80;
-    this.dialog={n,who:n.who,lines:n.lines,i:0,y:top?4:120};
-    this.box.show(n.who+': '+n.lines[0],this.dialog.y);
+    let L=n.lines,q=null;if(n.craft&&/\?\s*$/.test(L[L.length-1]||'')){q=L[L.length-1];L=L.slice(0,-1)}
+    this.dialog={n,who:n.who,lines:L,q,i:0,y:top?4:120};
+    if(!L.length)return this.endTalk();
+    this.box.show(n.who+': '+L[0],this.dialog.y);
   }
-  endTalk(){const n=this.dialog.n;this.dialog=null;this.box.hide();this.busy=false;n.back=setTimeout(()=>n.s.active&&n.s.setTexture(n.key+'_south'),1500);if(n.boss)this.bossFight(n);else if(n.craft)this.craftMenu()}
+  endTalk(){const d=this.dialog,n=d.n;this.dialog=null;this.box.hide();this.busy=false;n.back=setTimeout(()=>n.s.active&&n.s.setTexture(n.key+'_south'),1500);if(n.boss)this.bossFight(n);else if(n.craft){const q=d.q||'Would you like to see my stock?';this.choice(q,n.who,()=>this.craftMenu(n.who+"'s stock"),()=>this.say(n.who+': Come back any time.'))}}
   say(t){const top=this.p.y-this.cameras.main.worldView.y>80;this.box.show(t,top?4:120);clearTimeout(this.t);this.t=setTimeout(()=>this.box.hide(),2600)}
   respawn(){this.scene.restart({map:START})}
   go(name){
