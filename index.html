@@ -82,6 +82,7 @@ const FOES={
 };
 const KEYDIR={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 const ACT=['Space','Enter','KeyE'];
+const picked={},REFILL=120000,MAXB=10;
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 
 function msgBox(scene){
@@ -134,11 +135,12 @@ class World extends Phaser.Scene{
       else layer.setCollisionByProperty({solid:true});
       solid.push(layer);
     });
-    this.grass=[];this.exits=[];this.signs=[];const npcs=[],arrive={},foxZones=[];let spawn=null;
+    this.grass=[];this.exits=[];this.signs=[];const npcs=[],arrive={},foxZones=[];this.bushes=[];let spawn=null;
     map.objects.forEach(g=>g.objects.forEach(o=>{
       const r=new Phaser.Geom.Rectangle(o.x,o.y,o.width||TILE,o.height||TILE);
       if(/npc/i.test(g.name)){npcs.push(o);return}
       if(/fox/i.test(g.name)){foxZones.push(r);return}
+      if(/berr/i.test(g.name)){this.bushes.push({r,key:this.mapName+':'+this.bushes.length});return}
       if(/spawn/i.test(o.name)){spawn={x:o.x,y:o.y};return}
       if(/^from_/i.test(o.name)){arrive[o.name.slice(5).toLowerCase()]={x:o.x,y:o.y};return}
       if(/exit/i.test(g.name)){this.exits.push({r,name:o.name||'exit'});return}
@@ -201,8 +203,19 @@ class World extends Phaser.Scene{
     const x=this.p.x+d[0]*12,y=this.p.y+FEET+d[1]*12;
     const s=this.signs.find(s=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(s.r),4,4).contains(x,y));
     if(s){this.say(s.text);return}
+    const bush=this.bushes.find(b=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(b.r),4,4).contains(x,y));
+    if(bush){this.pick(bush);return}
     const n=this.npcs.find(n=>Math.hypot(n.x-x,n.y-6-y)<18);
     if(n)this.talk(n);
+  }
+  pick(b){
+    const t=picked[b.key];
+    if(t&&Date.now()-t<REFILL){this.say('This bush has been picked clean. Come back later.');return}
+    if(hero.berries>=MAXB){this.say('Your pockets are full of berries already.');return}
+    const n=Math.min(rnd(1,2),MAXB-hero.berries);hero.berries+=n;picked[b.key]=Date.now();this.hud();
+    this.say('You pick a handful of berries. (+'+n+')');
+    const f=this.add.text(b.r.centerX,b.r.y,'+'+n,{fontFamily:FONT,fontSize:'8px',color:'#e8404f',stroke:'#000',strokeThickness:2}).setOrigin(0.5,1).setDepth(9);
+    this.tweens.add({targets:f,y:f.y-14,alpha:0,duration:900,onComplete:()=>f.destroy()});
   }
   talk(n){
     const dx=this.p.x-n.x,dy=this.p.y+FEET-n.y;

@@ -32,6 +32,7 @@ Then open http://localhost:8000. Opening `index.html` directly doesn't work, bec
 | Arrival point | a point named `from_<map>` (optional; otherwise next to the exit back) |
 | Signs | rectangles on an object layer `signs`, string property `text` |
 | Roaming fox | a rectangle on an object layer `fox`: the fox wanders inside it, touching it starts a battle |
+| Berry bushes | rectangles on an object layer `berries` over solid bush tiles: face the bush and press A to pick 1–2 berries (max 10); a bush refills after 2 minutes |
 | NPCs | points on an object layer `npc`, named after the sprite (`melis`), property `text` with lines separated by `|` |
 
 New maps also need their name added to `MAPS` near the top of the script in `index.html`.
