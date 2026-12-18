@@ -105,7 +105,7 @@ function msgBox(scene){
   return {box,txt,show(t,y=120){box.setY(y).setVisible(true);txt.setY(y+6).setText(t).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
 }
 
-const MAPS=['farmyard','meadows','forest_edge'], START='farmyard';
+const MAPS=['farmyard','meadows','forest_edge','threshing_barn'], START='farmyard';
 const join=(base,rel)=>{const p=base.split('/').slice(0,-1);rel.split('/').forEach(x=>x==='..'?p.pop():x!=='.'&&p.push(x));return p.join('/')};
 function embedTsx(ts,xml,file){
   const t=xml.querySelector('tileset'),img=t.querySelector(':scope>image'),a=(e,n)=>e.getAttribute(n);
@@ -172,7 +172,7 @@ class World extends Phaser.Scene{
       const s=this.add.image(o.x,o.y,o.name+'_south').setOrigin(0.5,1).setDepth(5+o.y/10000);
       const z=this.add.zone(o.x,o.y-3,12,6);this.walls.add(z);
       const who=prop(o,'speaker')||o.name.charAt(0).toUpperCase()+o.name.slice(1);
-      return {s,z,key:o.name,x:o.x,y:o.y,who,boss:o._boss||!!prop(o,'boss'),craft:!!prop(o,'craft'),lines:String(prop(o,'text')||(o._boss?'':'...')).split('|').map(l=>l.trim()).filter(Boolean)};
+      return {s,z,key:o.name,x:o.x,y:o.y,who,boss:o._boss||!!prop(o,'boss'),craft:!!prop(o,'craft')||o.name==='melis',lines:String(prop(o,'text')||(o._boss?'':'...')).split('|').map(l=>l.trim()).filter(Boolean)};
     });
     this.glints=this.loot.map(l=>{const g=this.add.star(l.r.centerX,l.r.centerY,4,1.5,4,0xfff2a0).setDepth(4);this.tweens.add({targets:g,alpha:0.25,scale:0.6,duration:600,yoyo:true,repeat:-1});l.g=g;return g});
     this.spawn=spawn||{x:map.widthInPixels/2,y:map.heightInPixels/2};
