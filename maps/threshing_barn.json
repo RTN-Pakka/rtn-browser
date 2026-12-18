@@ -161,6 +161,8 @@
                  "x":208.25,
                  "y":57.75
                 }],
+         "offsetx":1.25,
+         "offsety":22.25,
          "opacity":1,
          "type":"objectgroup",
          "visible":true,

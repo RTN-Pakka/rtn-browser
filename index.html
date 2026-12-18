@@ -228,7 +228,7 @@ class World extends Phaser.Scene{
     if(s){this.say(s.text);return}
     const bush=this.bushes.find(b=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(b.r),4,4).contains(x,y));
     if(bush){this.pick(bush);return}
-    if(this.benches.some(r=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(r),4,4).contains(x,y))){this.craftMenu();return}
+    if(this.benches.some(r=>{const R=Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(r),4,4);return R.contains(x,y)||R.contains(this.p.x,this.p.y+FEET)})){this.craftMenu();return}
     const n=this.npcs.find(n=>Math.hypot(n.x-x,n.y-6-y)<18);
     if(n){if(n.boss&&!n.lines.length)this.bossFight(n);else this.talk(n)}
   }
