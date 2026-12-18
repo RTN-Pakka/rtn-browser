@@ -33,6 +33,9 @@ Then open http://localhost:8000. Opening `index.html` directly doesn't work, bec
 | Signs | rectangles on an object layer `signs`, string property `text` |
 | Roaming fox | a rectangle on an object layer `fox`: the fox wanders inside it, touching it starts a battle |
 | Berry bushes | rectangles on an object layer `berries` over solid bush tiles: face the bush and press A to pick 1–2 berries (max 10); a bush refills after 2 minutes |
+| Items to find | points or rectangles on an object layer `items`; property `item` (`scrap`, `berries`, `pelts`, `feathers`; default `scrap`) and `amount` (default 1). Walk over to pick up, once per game |
+| Workbench | a rectangle on an object layer `bench`: press A to craft (nail club = 5 scrap, fox fur vest = 3 pelts). An NPC with bool property `craft = true` opens the same menu after talking |
+| Boss | a point on an object layer `boss`, named `riihitonttu` (sprite `riihitonttu_<direction>.png`); optional `text` lines before the fight. Beating him opens the `forest` exit |
 | NPCs | points on an object layer `npc`, named after the sprite (`melis`), property `text` with lines separated by `|` |
 
 New maps also need their name added to `MAPS` near the top of the script in `index.html`.
