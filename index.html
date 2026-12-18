@@ -22,13 +22,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2
 #game canvas{image-rendering:pixelated}
 .label{font-size:13px;margin:14px 4px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .label b{color:var(--accent);font-weight:400}
-.controls{display:none;justify-content:space-between;align-items:center;margin:18px 6px 0}
-.pad{display:grid;grid-template:repeat(3,58px)/repeat(3,58px);gap:2px}
+.controls{display:none;justify-content:space-between;align-items:center;gap:8px;margin:16px 4px 0}
+.pad{display:grid;grid-template:repeat(3,52px)/repeat(3,52px);gap:2px;flex:none}
 .controls button{font:inherit;font-size:18px;border:0;background:#2a2a28;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none}
 .pad button{border-radius:10px}
 .pad button:active,.abtn:active{background:#4a4a44}
-.ab{display:flex;align-items:center;gap:14px}.bbtn{width:60px;height:60px;border-radius:50%;background:#3d5a2e!important;font-size:18px!important;margin-top:44px}
-.abtn{width:84px;height:84px;border-radius:50%;background:#8c2f3c!important;font-size:22px!important;margin-right:8px}
+.ab{display:grid;grid-template:repeat(2,60px)/repeat(2,60px);gap:4px;flex:none}.bbtn{grid-area:2/1;width:56px;height:56px;border-radius:50%;background:#3d5a2e!important;font-size:16px!important;align-self:center;justify-self:center}
+.abtn{grid-area:1/2;width:66px;height:66px;border-radius:50%;background:#8c2f3c!important;font-size:20px!important;align-self:center;justify-self:center}
 .controls button:focus-visible{outline:3px solid var(--accent)}
 @media (pointer:coarse){
   body{padding:6px;align-items:flex-start}
@@ -36,11 +36,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Press Start 2
   .screen{padding:4px;border-radius:6px}
   .label{font-size:11px;margin:10px 4px 0}
   .controls{display:flex}
+  .hint{display:none}
 }
 </style>
 <div class="shell">
   <div class="screen"><div id="game"></div></div>
-  <div class="label"><span>Hinterlands · <b>farmyard</b></span><span id="pos">click the screen · arrows move · space reads · B or I opens the bag</span></div>
+  <div class="label"><span>Hinterlands · <b>farmyard</b></span><span id="pos"><span class="hint">click the screen · arrows move · space reads · B or I opens the bag</span></span></div>
   <div class="controls">
     <div class="pad" aria-label="Movement pad">
       <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
