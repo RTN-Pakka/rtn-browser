@@ -104,7 +104,7 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 function msgBox(scene){
   const box=scene.add.rectangle(4,120,232,36,0x10140c,0.9).setOrigin(0).setStrokeStyle(1,0xe8dfc6).setScrollFactor(0).setDepth(10).setVisible(false);
   const txt=scene.add.text(10,126,'',{fontFamily:FONT,fontSize:'8px',color:'#fff',lineSpacing:4,wordWrap:{width:220}}).setScrollFactor(0).setDepth(11).setVisible(false);
-  return {box,txt,show(t,y=120){box.setY(y).setVisible(true);txt.setY(y+6).setText(t).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
+  return {box,txt,show(t,y=120){txt.setText(t);const h=Math.max(36,Math.ceil(txt.height)+12);if(y>60)y=Math.min(y,156-h);box.setSize(232,h).setY(y).setVisible(true);txt.setY(y+6).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
 }
 
 const MAPS=['farmyard','meadows','forest_edge','threshing_barn'], START='farmyard';
@@ -284,7 +284,7 @@ class World extends Phaser.Scene{
   }
   drawMenu(){const m=this.menu;
     if(m.kind==='craft'||m.kind==='bag'){m.rows.forEach((r,i)=>{r.cur.setText(i===m.cur?'>':' ')});return}
-    this.box.show(m.who+': '+m.q+'\n'+m.opts.map((o,i)=>(i===m.cur?'> ':'  ')+o.l).join('      '),m.y)}
+    this.box.show(m.who+': '+m.q+'\n\n'+m.opts.map((o,i)=>(i===m.cur?'> ':'  ')+o.l).join('      '),m.y)}
   menuMove(d){if(!this.menu)return;const m=this.menu,n=m.opts.length;
     if(d==='up'||d==='left')m.cur=(m.cur+n-1)%n;if(d==='down'||d==='right')m.cur=(m.cur+1)%n;this.drawMenu()}
   closeMenu(t){const m=this.menu;if(m&&m.C)m.C.destroy();this.menu=null;this.busy=false;t?this.say(t):this.box.hide();this.hud()}
