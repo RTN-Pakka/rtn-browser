@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <tileset version="1.8" tiledversion="1.8.2" name="TilesetHouse" tilewidth="16" tileheight="16" tilecount="759" columns="33">
  <image source="../TilesetHouse.png" width="528" height="368"/>
+ <tile id="92">
+  <properties>
+   <property name="solid" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="93">
+  <properties>
+   <property name="solid" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="94">
+  <properties>
+   <property name="solid" type="bool" value="true"/>
+  </properties>
+ </tile>
  <tile id="140">
   <properties>
    <property name="solid" type="bool" value="true"/>

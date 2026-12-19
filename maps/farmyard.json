@@ -54,37 +54,37 @@
          "name":"grass",
          "objects":[
                 {
-                 "height":63.4545454545455,
+                 "height":63.4545,
                  "id":7,
                  "name":"",
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":95.8181818181818,
-                 "x":16.3636363636364,
-                 "y":16.1818181818182
+                 "width":95.8182,
+                 "x":16.3636,
+                 "y":16.1818
                 }, 
                 {
-                 "height":31.6363636363636,
+                 "height":31.6364,
                  "id":8,
                  "name":"",
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":48,
-                 "x":176.181818181818,
-                 "y":144.181818181818
+                 "x":176.182,
+                 "y":144.182
                 }, 
                 {
-                 "height":63.8181818181818,
+                 "height":63.8182,
                  "id":9,
                  "name":"",
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":32.3636363636364,
-                 "x":271.636363636364,
-                 "y":16.1818181818182
+                 "width":32.3636,
+                 "x":271.636,
+                 "y":16.1818
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -98,7 +98,7 @@
          "name":"sign",
          "objects":[
                 {
-                 "height":14.5454545454545,
+                 "height":14.5455,
                  "id":5,
                  "name":"",
                  "properties":[
@@ -110,26 +110,26 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":15.6363636363636,
-                 "x":224.181818181818,
-                 "y":16.5454545454545
+                 "width":15.6364,
+                 "x":224.182,
+                 "y":16.5455
                 }, 
                 {
-                 "height":15.0909090909091,
+                 "height":15.0909,
                  "id":6,
                  "name":"",
                  "properties":[
                         {
                          "name":"text",
                          "type":"string",
-                         "value":"Welcome to Hinterlands!"
+                         "value":"Welcome to Hinterlands!|Mind the geese, they bite."
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":14.9090909090909,
-                 "x":64.5454545454545,
-                 "y":160.727272727273
+                 "width":14.9091,
+                 "x":64.5455,
+                 "y":160.727
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -144,21 +144,21 @@
          "objects":[
                 {
                  "height":0,
-                 "id":1,
-                 "name":"melis",
+                 "id":16,
+                 "name":"farmer",
                  "point":true,
                  "properties":[
                         {
                          "name":"text",
                          "type":"string",
-                         "value":"Hello! You must be new here.|Mind these geese in the meadow, they bite.|My name is Melis. I am a merchant.|Would you like to see my stock? "
+                         "value":"Ah, a young one. That old workbench was my father's.|You are free to use it if you can knock something useful together on it.|I saw something shiny by the woods once. Just homestead scrap, turned out.|Melis? Ah, yes the little trader. She's out in the meadows."
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":54.9090909090909,
-                 "y":175.454545454545
+                 "x":179.5,
+                 "y":78.75
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -192,8 +192,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":31.3333333333333,
-                 "y":197.666666666667
+                 "x":31.3333,
+                 "y":197.667
                 }, 
                 {
                  "height":16,
@@ -202,8 +202,8 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":32.1818181818182,
-                 "x":240.181818181818,
+                 "width":32.1818,
+                 "x":240.182,
                  "y":0
                 }, 
                 {
@@ -291,7 +291,7 @@
          "y":0
         }],
  "nextlayerid":11,
- "nextobjectid":16,
+ "nextobjectid":17,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.8.2",
