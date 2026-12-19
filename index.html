@@ -258,7 +258,7 @@ class World extends Phaser.Scene{
       return {cur:T(14,y,' '),name}});
     this.menu={kind:'craft',opts,cur:0,C,rows};this.drawMenu();
   }
-  bagKey(){if(!this.scene.isActive())return;if(this.menu&&this.menu.kind==='bag')return this.closeMenu();if(!this.busy&&!this.menu)this.bag()}
+  bagKey(){if(!this.scene.isActive())return;if(this.menu&&this.menu.kind==='bag')return this.closeMenu();if(this.menu&&this.menu.kind==='choice'){this.menu.cur=1;return this.menuPick()}if(this.menu&&this.menu.kind==='craft')return this.closeMenu();if(!this.busy&&!this.menu)this.bag()}
   bag(msg){
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);this.box.hide();
     const C=this.add.container(0,0).setScrollFactor(0).setDepth(20);
