@@ -19,6 +19,10 @@ Then open http://localhost:8000. Opening `index.html` directly doesn't work, bec
 - `tilesets/`: tileset PNGs; `tilesets/custom_sets/` has the shared `.tsx` tilesets with the `solid` markings
 - `sprites/`: `hero_walk.png` (map character, 32 × 32 frames, rows south/north/west/east, columns idle + 6 walk frames), `hero_back.png` (battle), `goose.png`, `fox_walk.png` (same layout as the hero), `fox_battle.png`, `melis_<direction>.png`
 
+## Saving
+
+The game saves itself in the browser (localStorage key `rtn-browser-save-1`): on every map change, after battles and every 10 seconds. The bag (B / I) has **New game** to start over.
+
 ## Names the game understands in Tiled
 
 | What | How |

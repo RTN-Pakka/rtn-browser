@@ -66,7 +66,9 @@ document.querySelectorAll('.controls button').forEach(b=>{
     b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
   }else b.addEventListener('pointerdown',e=>{e.preventDefault();emit(b.dataset.b!==undefined?'bag':'act')});
 });
-const saved=window.claude?.hot?.data??{};
+const SAVEKEY='rtn-browser-save-1';
+let stored=null;try{stored=JSON.parse(localStorage.getItem(SAVEKEY)||'null')}catch(e){}
+const saved=window.claude?.hot?.data??stored??{};
 const hero={hp:saved.hp??30,max:30,berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
 const NAMES={berries:'berries',feathers:'goose feather',pelts:'fox pelt',scrap:'homestead scrap'};
 const GEAR={
@@ -98,7 +100,7 @@ const FOES={
 };
 const KEYDIR={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 const ACT=['Space','Enter','KeyE'];
-const picked={},REFILL=120000,MAXB=10;
+const picked=saved.picked??{},REFILL=120000,MAXB=10;
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 
 function msgBox(scene){
@@ -216,11 +218,14 @@ class World extends Phaser.Scene{
     this.input.keyboard.on('keydown',e=>{if(this.menu&&KEYDIR[e.code])this.menuMove(KEYDIR[e.code]);else if(['KeyB','KeyI','Escape'].includes(e.code))this.bagKey()});
     const bg=()=>this.bagKey();bus.addEventListener('bag',bg);this.events.once('shutdown',()=>bus.removeEventListener('bag',bg));
     const md=e=>this.menuMove(e.detail);bus.addEventListener('dir',md);this.events.once('shutdown',()=>bus.removeEventListener('dir',md));this.game.canvas.tabIndex=0;
-    window.claude?.hot?.snapshot(()=>({map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,gear:hero.gear,flags:hero.flags,taken:hero.taken}));
-    if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;if(this.beast){this.beast.destroy();this.beast=null}if(this.bossNpc&&hero.flags[this.bossNpc.key]){const b=this.bossNpc;this.tweens.add({targets:b.s,alpha:0,y:b.s.y-20,duration:600,onComplete:()=>b.s.destroy()});b.z.destroy();this.npcs=this.npcs.filter(n=>n!==b)}this.bossNpc=null;this.cameras.main.fadeIn(250);this.hud()})}
+    window.claude?.hot?.snapshot(()=>this.state());
+    this.save();if(!this.timer)this.timer=this.time.addEvent({delay:10000,loop:true,callback:()=>this.save()});
+    if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;if(this.beast){this.beast.destroy();this.beast=null}if(this.bossNpc&&hero.flags[this.bossNpc.key]){const b=this.bossNpc;this.tweens.add({targets:b.s,alpha:0,y:b.s.y-20,duration:600,onComplete:()=>b.s.destroy()});b.z.destroy();this.npcs=this.npcs.filter(n=>n!==b)}this.bossNpc=null;this.cameras.main.fadeIn(250);this.hud();this.save()})}
   }
   idle(){this.p.anims.stop();this.p.setFrame({down:0,up:7,left:14,right:21}[this.face])}
-  hud(){const p=['HP '+hero.hp+'/'+hero.max,'berries '+hero.berries];if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ')}
+  state(){return {v:1,map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,gear:hero.gear,flags:hero.flags,taken:hero.taken,picked}}
+  save(){try{localStorage.setItem(SAVEKEY,JSON.stringify(this.state()))}catch(e){}}
+  hud(){const p=['HP '+hero.hp+'/'+hero.max,'berries '+hero.berries];if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ');this.dirty=1}
   act(){
     if(this.menu){this.menuPick();return}
     if(this.dialog){this.dialog.i++;this.dialog.i<this.dialog.lines.length?this.box.show(this.dialog.who+': '+this.dialog.lines[this.dialog.i],this.dialog.y):this.endTalk();return}
@@ -265,9 +270,9 @@ class World extends Phaser.Scene{
     if(!inv.length)T(14,30,'Empty','#8a8a80');
     const gy=34+Math.max(inv.length,1)*12;
     T(14,gy,'Gear:','#bfe3a0');(hero.gear.length?hero.gear.map(g=>GEAR[g].name):['none']).forEach((g,i)=>T(62,gy+i*12,g,'#bfe3a0'));
-    const opts=[{l:'Eat berries',f:()=>this.eat()},{l:'Close',f:()=>this.closeMenu()}];
-    const rows=opts.map((o,i)=>({cur:T(14,112+i*12,' '),name:T(26,112+i*12,o.l)}));
-    if(msg)T(14,140,msg,'#e8dfc6');
+    const opts=[{l:'Eat berries',f:()=>this.eat()},{l:'New game',f:()=>{this.closeMenu();this.choice('Start a new game? Everything will be lost.','Game',()=>{try{localStorage.removeItem(SAVEKEY)}catch(e){}this.wiped=1;location.reload()},()=>{},1)}},{l:'Close',f:()=>this.closeMenu()}];
+    const rows=opts.map((o,i)=>({cur:T(14,100+i*12,' '),name:T(26,100+i*12,o.l)}));
+    T(14,140,msg||'The game saves itself.',msg?'#e8dfc6':'#8a8a80');
     this.menu={kind:'bag',opts,cur:0,C,rows};this.drawMenu();
   }
   eat(){
@@ -277,10 +282,10 @@ class World extends Phaser.Scene{
     else{const h=Math.min(10,hero.max-hero.hp);hero.berries--;hero.hp+=h;msg='Yum! +'+h+' HP';}
     const cur=this.menu.cur;this.menu.C.destroy();this.menu=null;this.bag(msg);this.menu.cur=cur;this.drawMenu();this.hud();
   }
-  choice(q,who,onYes,onNo){
+  choice(q,who,onYes,onNo,def=0){
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);
     const top=this.p.y-this.cameras.main.worldView.y>80;
-    this.menu={kind:'choice',q,who,y:top?4:120,opts:[{l:'Yes',f:onYes},{l:'No',f:onNo}],cur:0};this.drawMenu();
+    this.menu={kind:'choice',q,who,y:top?4:120,opts:[{l:'Yes',f:onYes},{l:'No',f:onNo}],cur:def};this.drawMenu();
   }
   drawMenu(){const m=this.menu;
     if(m.kind==='craft'||m.kind==='bag'){m.rows.forEach((r,i)=>{r.cur.setText(i===m.cur?'>':' ')});return}
@@ -478,6 +483,8 @@ const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',width:240,height:160,
 bus.addEventListener('act',()=>{const m=game.scene.getScene('World');if(m&&game.scene.isActive('World'))m.act()});
 window.addEventListener('keydown',e=>{if(ACT.includes(e.code)&&game.scene.isActive('World')){const m=game.scene.getScene('World');m.act()}});
 window.__game=game;window.__hero=hero;
+const saveNow=()=>{const w=game.scene.getScene('World');if(w&&w.p&&!w.wiped)w.save()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});addEventListener('pagehide',saveNow);
 }
 </script>
 </body>
