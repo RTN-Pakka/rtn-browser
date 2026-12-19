@@ -83,7 +83,7 @@ const FOES={
       if(r<0.2&&!f.rage){f.rage=3;b.say(['The goose hisses furiously!','Its next attack will be stronger.'],()=>b.menu());return}
       const big=r>0.65,d=(big?rnd(4,7):rnd(3,5))+(f.rage||0);f.rage=0;
       b.attack(big?'The goose slaps you with its wings!':'The goose pecks you!',d)}},
-  fox:{name:'Red fox',tex:'foxBattle',scale:2,y:56,hp:26,the:'The fox',intro:'The fox bares its teeth!',dodge:'The fox leaps aside!',block:'The fox darts in front of you!',
+  fox:{name:'Red fox',tex:'foxBattle',scale:2,y:62,hp:26,the:'The fox',intro:'The fox bares its teeth!',dodge:'The fox leaps aside!',block:'The fox darts in front of you!',
     loot:()=>{hero.pelts++;return 'You got a fox pelt.'},lose:'The fox bites hard and you stumble back...',
     turn(b,f){const r=Math.random();
       if(f.hp<f.max*0.3&&r<0.35){b.say(['The fox slips away into the undergrowth!'],()=>b.end('escaped'));return}
