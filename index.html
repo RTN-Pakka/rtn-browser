@@ -470,7 +470,7 @@ class World extends Phaser.Scene{
 class Battle extends Phaser.Scene{
   constructor(){super('Battle')}
   create(data){
-    const W=240;this.def=FOES[data?.foe]||FOES.goose;
+    const W=240;this.def=FOES[data?.foe]||FOES.goose;this.fire=this.smoke=this.fireDone=this.posed=false;
     this.add.rectangle(0,0,W,44,0xbfe3f2).setOrigin(0);
     for(let x=-4;x<W+8;x+=13)this.add.circle(x,44,9+((x*7)%5),0x3f7f35);
     this.add.rectangle(0,44,W,116,0x9acb66).setOrigin(0);
