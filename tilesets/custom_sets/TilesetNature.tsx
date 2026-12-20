@@ -441,4 +441,19 @@
    <property name="solid" type="bool" value="true"/>
   </properties>
  </tile>
+ <tile id="425">
+  <properties>
+   <property name="solid" type="bool" value="false"/>
+  </properties>
+ </tile>
+ <tile id="426">
+  <properties>
+   <property name="solid" type="bool" value="false"/>
+  </properties>
+ </tile>
+ <tile id="427">
+  <properties>
+   <property name="solid" type="bool" value="false"/>
+  </properties>
+ </tile>
 </tileset>

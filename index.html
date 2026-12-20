@@ -69,17 +69,21 @@ document.querySelectorAll('.controls button').forEach(b=>{
 const SAVEKEY='rtn-browser-save-1';
 let stored=null;try{stored=JSON.parse(localStorage.getItem(SAVEKEY)||'null')}catch(e){}
 const saved=window.claude?.hot?.data??stored??{};
-const hero={hp:saved.hp??30,max:saved.max??30,markka:saved.markka??0,vihta:saved.vihta??0,tools:saved.tools??{},berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
-const NAMES={berries:'berries',feathers:'goose feather',pelts:'fox pelt',scrap:'homestead scrap'};
-const AREA='hinterlands';
+const hero={hp:saved.hp??30,max:saved.max??30,markka:saved.markka??0,vihta:saved.vihta??0,tools:saved.tools??{},berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,meat:saved.meat??0,hides:saved.hides??0,roasts:saved.roasts??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
+const NAMES={berries:'berries',feathers:'goose feather',pelts:'fox pelt',scrap:'homestead scrap',meat:'capercaillie meat',hides:'badger hide',roasts:'roast capercaillie'};
+const AREAS={hinterlands:{name:'Hinterlands',grass:'goose',sauna:'My grandfather built one at the forest edge, down in the south-west corner.'},
+  forest:{name:'Forest',grass:'capercaillie',maps:['spruce_woods'],sauna:'There is an old sauna somewhere in these woods, if you look hard enough.'}};
+const areaOf=m=>Object.keys(AREAS).find(a=>(AREAS[a].maps||[]).includes(m))||'hinterlands';
+const ROAST=20;
 const SHOP={
   buy:[{k:'vihta',name:'Birch vihta',price:35,desc:'For a big sauna löyly'},
        {k:'axe',name:'Axe',price:200,desc:'Cuts fallen trees (Forest)'}],
-  sell:[{k:'feathers',name:'Goose feather',price:6},{k:'pelts',name:'Fox pelt',price:10},{k:'scrap',name:'Homestead scrap',price:5}]
+  sell:[{k:'feathers',name:'Goose feather',price:6},{k:'pelts',name:'Fox pelt',price:10},{k:'scrap',name:'Homestead scrap',price:5},{k:'meat',name:'Meat',price:8,area:'forest'},{k:'hides',name:'Badger hide',price:12,area:'forest'}]
 };
 const GEAR={
   nail_club:{name:'Nail club',atk:3,cost:{scrap:5},desc:'+3 attack'},
-  fox_vest:{name:'Fox fur vest',def:2,cost:{pelts:3},desc:'-2 damage taken'}
+  fox_vest:{name:'Fox fur vest',def:2,cost:{pelts:3},desc:'-2 damage taken'},
+  badger_cap:{name:'Badger-hide cap',def:2,cost:{hides:3},desc:'-2 more damage taken'}
 };
 const ATK=()=>hero.gear.reduce((a,g)=>a+(GEAR[g].atk||0),0), DEF=()=>hero.gear.reduce((a,g)=>a+(GEAR[g].def||0),0);
 const FOES={
@@ -95,6 +99,17 @@ const FOES={
       if(f.hp<f.max*0.3&&r<0.35){b.say(['The fox slips away into the undergrowth!'],()=>b.end('escaped'));return}
       if(r<0.22){f.sly=1;b.say(['The fox circles you, staying out of reach.','It will be harder to aim at.'],()=>b.menu());return}
       const p=r>0.72;b.attack(p?'The fox pounces at you!':'The fox bites!',p?rnd(6,9):rnd(4,6))}},
+  capercaillie:{name:'Capercaillie',tex:'capB',scale:1,y:55,hp:24,the:'The capercaillie',bg:'forest',intro:'A capercaillie bursts up from the undergrowth!',dodge:'The capercaillie flaps out of the way!',block:'The capercaillie blocks your path, wings spread!',
+    loot:()=>{hero.meat++;return 'You got capercaillie meat.'},lose:'The capercaillie batters you with its wings...',
+    turn(b,f){const r=Math.random();
+      if(f.hp<f.max*0.3&&r<0.25){b.say(['The capercaillie takes off with a heavy whirr!'],()=>b.end('escaped'));return}
+      if(r<0.2&&!f.rage){f.rage=3;b.say(['The capercaillie fans its tail and clacks!','Its next attack will be stronger.'],()=>b.menu());return}
+      const big=r>0.65,d=rnd(4,7)+(f.rage||0);f.rage=0;b.attack(big?'The capercaillie beats you with its wings!':'The capercaillie pecks hard!',d)}},
+  badger:{name:'Badger',tex:'badgerB',scale:1,y:55,hp:34,the:'The badger',bg:'forest',intro:'The badger growls and stands its ground!',dodge:'The badger ducks low!',block:'The badger cuts you off with a snarl!',
+    loot:()=>{if(Math.random()<2/3){hero.hides++;return 'You got a badger hide.'}return 'The hide is too torn to use.'},lose:'The badger bites deep and you limp away...',
+    turn(b,f){const r=Math.random();
+      if(r<0.2&&!f.dig){f.dig=1;b.say(['The badger hunkers down in its thick fur.','Your next hit will do less damage.'],()=>b.menu());return}
+      const p=r>0.7;b.attack(p?'The badger lunges and bites!':'The badger claws at you!',p?rnd(6,8):rnd(5,7))}},
   riihitonttu:{name:'Riihitonttu',tex:'tonttuBattle',fallback:'riihitonttu_south',scale:2,y:54,hp:60,the:'Riihitonttu',boss:true,noEat:true,noFlee:true,
     intro:'"MY riihi. OUT."',dodge:'Riihitonttu ducks behind a sheaf!',block:'',
     loot:()=>{hero.flags.riihitonttu=1;hero.markka+=100;return 'Riihitonttu drops his torch, mutters something very rude, and vanishes into the rafters. You find 100 markka in the straw.'},
@@ -115,7 +130,7 @@ function msgBox(scene){
   return {box,txt,show(t,y=120){txt.setText(t);const h=Math.max(36,Math.ceil(txt.height)+12);if(y>60)y=Math.min(y,156-h);box.setSize(232,h).setY(y).setVisible(true);txt.setY(y+6).setVisible(true)},hide(){box.setVisible(false);txt.setVisible(false)}};
 }
 
-const MAPS=['farmyard','meadows','forest_edge','threshing_barn'], START='farmyard';
+const MAPS=['farmyard','meadows','forest_edge','threshing_barn','spruce_woods'], START='farmyard';
 const join=(base,rel)=>{const p=base.split('/').slice(0,-1);rel.split('/').forEach(x=>x==='..'?p.pop():x!=='.'&&p.push(x));return p.join('/')};
 function embedTsx(ts,xml,file){
   const t=xml.querySelector('tileset'),img=t.querySelector(':scope>image'),a=(e,n)=>e.getAttribute(n);
@@ -145,6 +160,8 @@ class World extends Phaser.Scene{
     this.load.image('foxBattle','sprites/fox_battle.png');
     this.load.spritesheet('fox','sprites/fox_walk.png',{frameWidth:32,frameHeight:32});
     this.load.image('heroBack','sprites/hero_back.png');
+    this.load.image('capB','sprites/capercaillie_battle.png');this.load.image('badgerB','sprites/badger_battle.png');
+    this.load.spritesheet('badger','sprites/badger_walk.png',{frameWidth:32,frameHeight:32});
     this.load.image('tonttuBattle','sprites/riihitonttu_battle.png');
     this.load.image('tonttuTorch','sprites/riihitonttu_battle_torch.png');
     DIRS.forEach(d=>this.load.image('riihitonttu_'+d,'sprites/riihitonttu_'+d+'.png'));
@@ -162,14 +179,15 @@ class World extends Phaser.Scene{
       else layer.setCollisionByProperty({solid:true});
       solid.push(layer);
     });
-    this.grass=[];this.exits=[];this.signs=[];const npcs=[],arrive={},foxZones=[];this.bushes=[];this.loot=[];this.benches=[];this.saunas=[];let spawn=null;const blocks=[];
+    this.grass=[];this.exits=[];this.signs=[];const npcs=[],arrive={},foxZones=[];this.bushes=[];this.loot=[];this.benches=[];this.saunas=[];this.fires=[];let spawn=null;const blocks=[];
     map.objects.forEach(g=>g.objects.forEach(o=>{
       const r=new Phaser.Geom.Rectangle(o.x,o.y,o.width||TILE,o.height||TILE);
       if(/npc|boss/i.test(g.name)){o._boss=/boss/i.test(g.name);npcs.push(o);return}
       if(/item|loot|scrap/i.test(g.name)){const it=(o.properties||[]).find(p=>p.name==='item')?.value||'scrap',am=(o.properties||[]).find(p=>p.name==='amount')?.value||1,key=this.mapName+':'+o.id;if(!hero.taken[key])this.loot.push({r,it,am,key});return}
       if(/bench|craft/i.test(g.name)){this.benches.push(r);return}
       if(/sauna/i.test(g.name)){this.saunas.push(r);return}
-      if(/fox/i.test(g.name)){foxZones.push(r);return}
+      if(/campfire/i.test(g.name)){this.fires.push(r);return}
+      if(/fox|badger/i.test(g.name)){r.kind=/badger/i.test(g.name)?'badger':'fox';foxZones.push(r);return}
       if(/berr/i.test(g.name)){this.bushes.push({r,key:this.mapName+':'+this.bushes.length});return}
       if(/spawn/i.test(o.name)){spawn={x:o.x,y:o.y};return}
       if(/^from_/i.test(o.name)){arrive[o.name.slice(5).toLowerCase()]={x:o.x,y:o.y};return}
@@ -203,14 +221,14 @@ class World extends Phaser.Scene{
     this.physics.world.setBounds(0,0,map.widthInPixels,map.heightInPixels);
     solid.forEach(l=>this.physics.add.collider(this.p,l));
     this.physics.add.collider(this.p,this.walls,(a,z)=>{const b=(this.blocks||[]).find(b=>b.z===z||b.z===a);if(b&&!this.busy&&this.time.now>(this.smokeMsg||0)){this.smokeMsg=this.time.now+3500;this.say(b.text)}});
-    [['down',0],['up',1],['left',2],['right',3]].forEach(([k,r])=>this.anims.exists('fox_'+k)||this.anims.create({key:'fox_'+k,frames:[1,2,3,4,5,6].map(c=>({key:'fox',frame:r*7+c})),frameRate:9,repeat:-1}));
+    ['fox','badger'].forEach(n=>[['down',0],['up',1],['left',2],['right',3]].forEach(([k,r])=>this.anims.exists(n+'_'+k)||this.anims.create({key:n+'_'+k,frames:[1,2,3,4,5,6].map(c=>({key:n,frame:r*7+c})),frameRate:n==='badger'?7:9,repeat:-1})));
     this.beasts=foxZones.map(z=>{
-      const f=this.physics.add.sprite(z.x+Math.random()*z.width,z.y+Math.random()*z.height-FEET,'fox',0);
+      const f=this.physics.add.sprite(z.x+Math.random()*z.width,z.y+Math.random()*z.height-FEET,z.kind,0);f.kind=z.kind;f.spd=z.kind==='badger'?24:34;
       f.body.setSize(14,6).setOffset(9,25);f.zone=z;f.dir='down';
       solid.forEach(l=>this.physics.add.collider(f,l));this.physics.add.collider(f,this.walls);
       const wander=()=>{if(!f.active)return;
         if(Math.random()<0.4){f.body.setVelocity(0);f.anims.stop();f.setFrame({down:0,up:7,left:14,right:21}[f.dir])}
-        else{f.dir=Phaser.Utils.Array.GetRandom(['down','up','left','right']);const v={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[f.dir];f.body.setVelocity(v[0]*34,v[1]*34);f.anims.play('fox_'+f.dir,true)}
+        else{f.dir=Phaser.Utils.Array.GetRandom(['down','up','left','right']);const v={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[f.dir];f.body.setVelocity(v[0]*f.spd,v[1]*f.spd);f.anims.play(f.kind+'_'+f.dir,true)}
         this.time.delayedCall(rnd(700,2000),wander)};
       wander();return f;
     });
@@ -218,7 +236,7 @@ class World extends Phaser.Scene{
     this.face=this.from?(this.face0||'down'):(saved.face||'down');this.idle();
     this.cameras.main.setBounds(0,0,map.widthInPixels,map.heightInPixels).startFollow(this.p,true).setRoundPixels(true);
     if(this.from)this.cameras.main.fadeIn(250);
-    document.querySelector('.label b').textContent=this.mapName.replace(/_/g,' ');
+    document.querySelector('.label b').textContent=this.mapName.replace(/_/g,' ');document.querySelector('.label span').firstChild.textContent=AREAS[areaOf(this.mapName)].name+' · ';
     this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D');
     this.box=msgBox(this);
     this.lastExit=this.exits.find(e=>e.r.contains(start.x,start.y+FEET));
@@ -232,9 +250,9 @@ class World extends Phaser.Scene{
     if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;if(this.beast){this.beast.destroy();this.beast=null}if(this.bossNpc&&hero.flags[this.bossNpc.key]){const b=this.bossNpc;this.tweens.add({targets:b.s,alpha:0,y:b.s.y-20,duration:600,onComplete:()=>b.s.destroy()});b.z.destroy();this.npcs=this.npcs.filter(n=>n!==b)}this.bossNpc=null;this.cameras.main.fadeIn(250);this.hud();this.save()})}
   }
   idle(){this.p.anims.stop();this.p.setFrame({down:0,up:7,left:14,right:21}[this.face])}
-  state(){return {v:1,map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,max:hero.max,markka:hero.markka,vihta:hero.vihta,tools:hero.tools,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,gear:hero.gear,flags:hero.flags,taken:hero.taken,picked}}
+  state(){return {v:1,map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,max:hero.max,markka:hero.markka,vihta:hero.vihta,tools:hero.tools,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,meat:hero.meat,hides:hero.hides,roasts:hero.roasts,gear:hero.gear,flags:hero.flags,taken:hero.taken,picked}}
   save(){try{localStorage.setItem(SAVEKEY,JSON.stringify(this.state()))}catch(e){}}
-  hud(){const p=['HP '+hero.hp+'/'+hero.max,hero.markka+' mk','berries '+hero.berries];if(hero.vihta)p.push('vihta');if(hero.tools.axe)p.push('axe');if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ');this.dirty=1}
+  hud(){const p=['HP '+hero.hp+'/'+hero.max,hero.markka+' mk','berries '+hero.berries];if(hero.vihta)p.push('vihta');if(hero.tools.axe)p.push('axe');if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);if(hero.meat)p.push('meat '+hero.meat);if(hero.roasts)p.push('roasts '+hero.roasts);if(hero.hides)p.push('hides '+hero.hides);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ');this.dirty=1}
   act(){
     if(this.menu){this.menuPick();return}
     if(this.dialog){this.dialog.i++;this.dialog.i<this.dialog.lines.length?this.box.show((this.dialog.who?this.dialog.who+': ':'')+this.dialog.lines[this.dialog.i],this.dialog.y):this.endTalk();return}
@@ -246,6 +264,7 @@ class World extends Phaser.Scene{
     const bush=this.bushes.find(b=>Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(b.r),4,4).contains(x,y));
     if(bush){this.pick(bush);return}
     if(this.benches.some(r=>{const R=Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(r),4,4);return R.contains(x,y)||R.contains(this.p.x,this.p.y+FEET)})){this.craftMenu();return}
+    if(this.fires.some(r=>{const R=Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(r),4,4);return R.contains(x,y)||R.contains(this.p.x,this.p.y+FEET)})){this.campfire();return}
     if(this.saunas.some(r=>{const R=Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(r),4,4);return R.contains(x,y)||R.contains(this.p.x,this.p.y+FEET)})){this.sauna();return}
     const n=this.npcs.find(n=>Math.hypot(n.x-x,n.y-6-y)<18);
     if(n){if(n.boss&&!n.lines.length)this.bossFight(n);else this.talk(n)}
@@ -259,9 +278,9 @@ class World extends Phaser.Scene{
     C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,title,'#e8a33d');
-    const SN={scrap:'scrap',pelts:'pelts',feathers:'feathers',berries:'berries'};
-    const rows=opts.map((o,i)=>{const y=32+i*40;
-      if(!o.k)return {cur:T(14,y,' '),name:T(26,y,'Leave')};
+    const SN={scrap:'scrap',pelts:'pelts',feathers:'feathers',berries:'berries',hides:'hides',meat:'meat'};
+    const rows=opts.map((o,i)=>{const y=26+i*30;
+      if(!o.k)return {cur:T(14,y+6,' '),name:T(26,y+6,'Leave')};
       const name=T(26,y,o.g.name,o.have?'#8a8a80':'#fff');
       T(26,y+11,o.have?'Already made':o.g.desc,o.have?'#8a8a80':'#bfe3a0');
       if(!o.have)T(26,y+22,'Cost '+o.c+' '+SN[o.it]+' · have '+hero[o.it],o.ok?'#9fe08a':'#e88a6a');
@@ -275,15 +294,15 @@ class World extends Phaser.Scene{
     C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,who+"'s shop",'#e8a33d');T(226,13,hero.markka+' mk','#f2d06b').setOrigin(1,0);
-    const opts=[],rows=[];let y=28;
-    const row=(label,price,ok,o)=>{rows.push({cur:T(14,y,' '),name:T(26,y,label,ok?'#fff':'#8a8a80')});if(price!=null)T(226,y,price,ok?'#f2d06b':'#8a8a80').setOrigin(1,0);opts.push(o);y+=12};
-    T(14,y,'Buy','#bfe3a0');y+=12;
+    const opts=[],rows=[];let y=26;
+    const row=(label,price,ok,o)=>{rows.push({cur:T(14,y,' '),name:T(26,y,label,ok?'#fff':'#8a8a80')});if(price!=null)T(226,y,price,ok?'#f2d06b':'#8a8a80').setOrigin(1,0);opts.push(o);y+=11};
+    T(14,y,'Buy','#bfe3a0');y+=11;
     SHOP.buy.forEach(b=>{const owned=b.k==='axe'?hero.tools.axe:hero.vihta>0;
       row(b.name,owned?'have':b.price+' mk',!owned&&hero.markka>=b.price,{f:()=>this.buy(who,b),desc:owned?(b.k==='axe'?'You already have an axe.':'You already carry a vihta.'):b.desc})});
-    y+=4;T(14,y,'Sell','#bfe3a0');y+=12;
-    SHOP.sell.forEach(s=>{const need=Object.entries(GEAR).find(([k,g])=>g.cost[s.k]&&!hero.gear.includes(k));
+    y+=2;T(14,y,'Sell','#bfe3a0');y+=11;
+    SHOP.sell.filter(s=>!s.area||s.area===areaOf(this.mapName)||hero[s.k]>0).forEach(s=>{const need=Object.entries(GEAR).find(([k,g])=>g.cost[s.k]&&!hero.gear.includes(k));
       row(s.name+' x'+hero[s.k],s.price+' mk',hero[s.k]>0,{f:()=>this.sell(who,s),desc:need&&hero[s.k]?'Keep for the '+GEAR[need[0]].name.toLowerCase():'Melis pays '+s.price+' mk each.'})});
-    y+=4;row('Leave',null,true,{f:()=>this.closeMenu(who+': Come back any time.'),desc:''});
+    y+=2;row('Leave',null,true,{f:()=>this.closeMenu(who+': Come back any time.'),desc:''});
     const info=T(14,140,'','#e8dfc6');
     this.menu={kind:'shop',opts,cur,C,rows,info:()=>info.setText(msg||this.menu.opts[this.menu.cur].desc)};
     this.drawMenu();msg=null;
@@ -294,7 +313,7 @@ class World extends Phaser.Scene{
     hero.markka-=b.price;
     if(b.k==='axe'){hero.tools.axe=1;this.hud();return this.shopMenu(who,'You bought the axe!',cur)}
     hero.vihta++;this.hud();
-    this.closeMenu();this.lines(who,['A fresh birch vihta. Going to the sauna, then?','My grandfather built one at the forest edge, down in the south-west corner.','A löyly with a proper vihta makes you tougher. Once in each land, mind.']);
+    this.closeMenu();this.lines(who,['A fresh birch vihta. Going to the sauna, then?',AREAS[areaOf(this.mapName)].sauna,'A löyly with a proper vihta makes you tougher. Once in each land, mind.']);
   }
   sell(who,s){const cur=this.menu.cur;
     if(!hero[s.k])return this.shopMenu(who,'You have none to sell.',cur);
@@ -303,9 +322,14 @@ class World extends Phaser.Scene{
   lines(who,L,after){this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);
     const top=this.p.y-this.cameras.main.worldView.y>80;
     this.dialog={n:null,who,lines:L,i:0,y:top?4:120,after};this.box.show((who?who+': ':'')+L[0],this.dialog.y)}
+  campfire(){
+    if(!hero.meat){this.say(hero.roasts?'The fire crackles. You have '+hero.roasts+' roast capercaillie.':'The fire crackles. Bring capercaillie meat to roast.');return}
+    const n=hero.meat;
+    this.choice('Roast your '+n+' capercaillie meat?','Campfire',()=>{hero.roasts+=n;hero.meat=0;this.hud();this.save();this.say('You roast '+n+' capercaillie. Smells wonderful!')},()=>this.say('You leave the meat for later.'));
+  }
   sauna(){
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);this.box.hide();
-    const key='sauna_'+AREA,bonus=!hero.flags[key]&&hero.vihta>0;
+    const key='sauna_'+areaOf(this.mapName),bonus=!hero.flags[key]&&hero.vihta>0;
     const cam=this.cameras.main;cam.fadeOut(500,255,255,255);
     cam.once('camerafadeoutcomplete',()=>{
       let L;
@@ -325,21 +349,21 @@ class World extends Phaser.Scene{
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,'Bag','#e8a33d');T(224,13,'HP '+hero.hp+'/'+hero.max,hero.hp<hero.max/3?'#e88a6a':'#9fe08a').setOrigin(1,0);
     T(120,13,hero.markka+' mk','#f2d06b').setOrigin(0.5,0);
-    const inv=[['Berries x'+hero.berries,hero.berries],['Scrap x'+hero.scrap,hero.scrap],['Fox pelts x'+hero.pelts,hero.pelts],['Feathers x'+hero.feathers,hero.feathers],['Vihta x'+hero.vihta,hero.vihta],['Axe',hero.tools.axe?1:0]].filter(r=>r[1]>0);
-    inv.forEach((r,i)=>T(14+(i%2)*110,30+Math.floor(i/2)*12,r[0]));
+    const inv=[['Berries x'+hero.berries,hero.berries],['Roasts x'+hero.roasts,hero.roasts],['Scrap x'+hero.scrap,hero.scrap],['Fox pelts x'+hero.pelts,hero.pelts],['Feathers x'+hero.feathers,hero.feathers],['Meat x'+hero.meat,hero.meat],['Hides x'+hero.hides,hero.hides],['Vihta x'+hero.vihta,hero.vihta],['Axe',hero.tools.axe?1:0]].filter(r=>r[1]>0);
+    inv.forEach((r,i)=>T(14+(i%2)*110,28+Math.floor(i/2)*11,r[0]));
     if(!inv.length)T(14,30,'Empty','#8a8a80');
-    const gy=36+Math.max(Math.ceil(inv.length/2),1)*12;
-    T(14,gy,'Gear:','#bfe3a0');(hero.gear.length?hero.gear.map(g=>GEAR[g].name):['none']).forEach((g,i)=>T(62,gy+i*12,g,'#bfe3a0'));
-    const opts=[{l:'Eat berries',f:()=>this.eat()},{l:'New game',f:()=>{this.closeMenu();this.choice('Start a new game? Everything will be lost.','Game',()=>{try{localStorage.removeItem(SAVEKEY)}catch(e){}this.wiped=1;location.reload()},()=>{},1)}},{l:'Close',f:()=>this.closeMenu()}];
-    const rows=opts.map((o,i)=>({cur:T(14,100+i*12,' '),name:T(26,100+i*12,o.l)}));
-    T(14,140,msg||'The game saves itself.',msg?'#e8dfc6':'#8a8a80');
+    const gy=32+Math.max(Math.ceil(inv.length/2),1)*11;
+    T(14,gy,'Gear:','#bfe3a0');const GS={nail_club:'Nail club',fox_vest:'Fox vest',badger_cap:'Badger cap'};(hero.gear.length?hero.gear.map(g=>GS[g]||GEAR[g].name):['none']).forEach((g,i)=>T(62+(i%2)*82,gy+Math.floor(i/2)*11,g,'#bfe3a0'));
+    const opts=[{l:'Berries',f:()=>this.eat()},{l:'Roast',f:()=>this.eat('roast')},{l:'New game',f:()=>{this.closeMenu();this.choice('Start a new game? Everything will be lost.','Game',()=>{try{localStorage.removeItem(SAVEKEY)}catch(e){}this.wiped=1;location.reload()},()=>{},1)}},{l:'Close',f:()=>this.closeMenu()}];
+    const rows=opts.map((o,i)=>({cur:T(14+(i%2)*110,118+Math.floor(i/2)*11,' '),name:T(26+(i%2)*110,118+Math.floor(i/2)*11,o.l)}));
+    T(14,142,msg||'The game saves itself.',msg?'#e8dfc6':'#8a8a80');
     this.menu={kind:'bag',opts,cur:0,C,rows};this.drawMenu();
   }
-  eat(){
-    let msg;
-    if(!hero.berries)msg='You have no berries.';
+  eat(kind){
+    let msg;const r=kind==='roast',have=r?hero.roasts:hero.berries;
+    if(!have)msg=r?'You have no roasts.':'You have no berries.';
     else if(hero.hp>=hero.max)msg='You are not hungry.';
-    else{const h=Math.min(10,hero.max-hero.hp);hero.berries--;hero.hp+=h;msg='Yum! +'+h+' HP';}
+    else{const h=Math.min(r?ROAST:10,hero.max-hero.hp);if(r)hero.roasts--;else hero.berries--;hero.hp+=h;msg='Yum! +'+h+' HP';}
     const cur=this.menu.cur;this.menu.C.destroy();this.menu=null;this.bag(msg);this.menu.cur=cur;this.drawMenu();this.hud();
   }
   choice(q,who,onYes,onNo,def=0){
@@ -423,8 +447,8 @@ class World extends Phaser.Scene{
     this.p.setDepth(5+(this.p.y+FEET)/10000);
     for(const f of this.beasts){if(!f.active)continue;
       f.setDepth(5+(f.y+FEET)/10000);const fy=f.y+FEET,z=f.zone;
-      if(!z.contains(f.x,fy)){const dx=z.centerX-f.x,dy=z.centerY-fy;f.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');const v={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[f.dir];f.body.setVelocity(v[0]*34,v[1]*34);f.anims.play('fox_'+f.dir,true)}
-      if(Math.hypot(f.x-this.p.x,fy-(this.p.y+FEET))<14){this.encounter('fox',f);return}}
+      if(!z.contains(f.x,fy)){const dx=z.centerX-f.x,dy=z.centerY-fy;f.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');const v={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[f.dir];f.body.setVelocity(v[0]*f.spd,v[1]*f.spd);f.anims.play(f.kind+'_'+f.dir,true)}
+      if(Math.hypot(f.x-this.p.x,fy-(this.p.y+FEET))<14){this.encounter(f.kind,f);return}}
     if(vx&&vy){vx*=Math.SQRT1_2;vy*=Math.SQRT1_2}
     b.setVelocity(vx*SPEED,vy*SPEED);
     if(vx||vy){
@@ -432,7 +456,7 @@ class World extends Phaser.Scene{
       this.face=Math.abs(vx)>Math.abs(vy)?(vx>0?'right':'left'):(vy>0?'down':'up');
       this.p.anims.play(this.face,true);
       const fx=this.p.x,fy=this.p.y+FEET;
-      if(this.grass.some(r=>r.contains(fx,fy))&&++this.steps>45&&Math.random()<0.015){this.steps=0;this.encounter();return}
+      if(this.grass.some(r=>r.contains(fx,fy))&&++this.steps>45&&Math.random()<0.015){this.steps=0;this.encounter(AREAS[areaOf(this.mapName)].grass);return}
       const ex=this.exits.find(e=>e.r.contains(fx,fy));
       if(ex&&this.lastExit!==ex){if(MAPS.includes(ex.name.toLowerCase())){this.go(ex.name.toLowerCase());return}this.say(ex.name==='forest'&&!hero.flags.riihitonttu?'The path north is choked with smoke. Something in the old threshing barn must be dealt with first.':'The way to '+ex.name.replace(/_/g,' ')+' is not open yet.')}
       this.lastExit=ex;
@@ -453,6 +477,11 @@ class Battle extends Phaser.Scene{
     for(let i=0;i<40;i++)this.add.rectangle((i*37)%W,50+(i*23)%68,2,3,0x7fb04f);
     this.add.ellipse(180,80,96,22,0x6fa544);
     this.add.ellipse(64,132,150,36,0x6fa544);
+    if(this.def.bg==='forest'){this.add.rectangle(0,0,W,46,0x9fc2c8).setOrigin(0).setDepth(0.2);
+      for(let x=-6;x<W+12;x+=14){const h=26+((x*13)%9);this.add.triangle(x,46,0,0,7,-h,14,0,0x1f3a24).setOrigin(0,0).setDepth(0.25)}
+      this.add.rectangle(0,46,W,114,0x3f6b38).setOrigin(0).setDepth(0.2);
+      for(let i=0;i<40;i++)this.add.rectangle((i*37)%W,52+(i*23)%68,2,3,0x2f5a2c).setDepth(0.25);
+      this.add.ellipse(180,80,96,22,0x335a2f).setDepth(0.3);this.add.ellipse(64,132,150,36,0x335a2f).setDepth(0.3)}
     const D=this.def;this.foe={name:D.name,hp:D.hp,max:D.hp};
     this.goose=this.add.image(180,D.y,this.textures.exists(D.tex)?D.tex:D.fallback).setScale(this.textures.exists(D.tex)?1:D.scale);
     this.hunter=this.textures.exists('heroBack')?this.add.image(64,150,'heroBack').setOrigin(0.5,1).setScale(2).setDepth(1):this.add.image(62,98,'hunter',1).setScale(3);
@@ -492,7 +521,7 @@ class Battle extends Phaser.Scene{
     p.bar.fillColor=f>0.5?0x5cc65c:f>0.2?0xe8c13d:0xd9483b;
     if(p.num)p.num.setText(Math.max(0,hp)+'/'+max);
   }
-  refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.opts[2]=this.fire?'Beat flames':'Berries';this.optT[2].setText(this.fire?'Beat flames':'Berries x'+hero.berries);if(this.fireFx)this.fireFx.setVisible(!!this.fire)}
+  refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.opts[2]=this.fire?'Beat flames':hero.roasts?'Roast':'Berries';this.optT[2].setText(this.fire?'Beat flames':hero.roasts?'Roast x'+hero.roasts:'Berries x'+hero.berries);if(this.fireFx)this.fireFx.setVisible(!!this.fire)}
   pose(k){if(this.textures.exists(k)){this.goose.setTexture(k);this.posed=true}}
   menu(){
     if(this.posed){this.posed=false;this.goose.setTexture(this.textures.exists(this.def.tex)?this.def.tex:this.def.fallback)}
@@ -520,11 +549,16 @@ class Battle extends Phaser.Scene{
   pick(){
     if(this.state!=='menu')return;
     const f=this.foe,o=this.opts[this.cur];
-    if(o==='Strike'){const d=rnd(4,7)+ATK();
+    const dg=v=>{if(f.dig){f.dig=0;return Math.ceil(v/2)}return v};
+    if(o==='Strike'){const d=dg(rnd(4,7)+ATK());
       this.say([()=>this.lunge(this.hunter,14,-8),hero.gear.includes('nail_club')?'You swing your nail club!':'You strike with your knife!',()=>{f.hp-=d;this.hit(this.goose);this.refresh()},this.def.the+' takes '+d+' damage.'],()=>this.after())}
-    else if(o==='Aimed shot'){const ok=Math.random()<(f.sly||this.smoke?0.45:0.7),d=rnd(8,12)+ATK();f.sly=0;
+    else if(o==='Aimed shot'){const ok=Math.random()<(f.sly||this.smoke?0.45:0.7),d=ok?dg(rnd(8,12)+ATK()):0;f.sly=0;
       this.say(['You steady your aim...',ok?()=>{f.hp-=d;this.hit(this.goose);this.refresh()}:()=>{},ok?'A clean hit! '+d+' damage.':this.def.dodge],()=>this.after())}
     else if(o==='Beat flames'){this.fire=false;this.smoke=false;this.refresh();this.say(['You beat out the flames with your jacket.','The smoke clears.'],()=>this.foeTurn())}
+    else if(o==='Roast'){
+      if(this.def.noEat){this.say(['No time to eat now!'],()=>this.menu());return}
+      const h=Math.min(ROAST,hero.max-hero.hp);hero.roasts--;
+      this.say(['You eat a roast capercaillie.',()=>{hero.hp+=h;this.refresh()},'You recover '+h+' HP.'],()=>this.after())}
     else if(o==='Berries'){
       if(this.def.noEat){this.say(['No time to eat now!'],()=>this.menu());return}
       if(!hero.berries){this.say(['You have no berries left.'],()=>this.menu());return}
@@ -549,7 +583,7 @@ class Battle extends Phaser.Scene{
   end(how){
     const D=this.def,loot=how==='win'?D.loot():'',lines={win:[()=>this.tweens.add({targets:this.goose,alpha:0,y:D.y-18,duration:500}),D.the+' is defeated!',loot],
       flee:['You got away safely.'],escaped:[()=>this.tweens.add({targets:this.goose,alpha:0,x:260,duration:500})],
-      lose:[D.lose,()=>{hero.hp=hero.max},'You wake up at the farmyard gate.']}[how];
+      lose:[D.lose,()=>{hero.hp=hero.max},'You wake up back at the farmyard.']}[how];
     this.say(lines,()=>{
       this.state='done';this.cameras.main.fadeOut(300);
       this.cameras.main.once('camerafadeoutcomplete',()=>{const m=this.scene.get('World');this.scene.stop();if(how==='lose')m.scene.restart({map:START});else this.scene.resume('World')});
