@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meadows walking test</title>
+<title>Road to the North</title>
 <meta name="claude:search" content="A test build of a retro handheld-style browser game. A small pixel-art hunter walks around a grassy meadow map built in the Tiled editor, reads signposts, and meets an angry goose in the tall grass or a roaming red fox, which starts a turn-based battle with a menu of attacks, berries and fleeing. Arrow keys, WASD or the on-screen pad. A top-down RPG prototype like early Game Boy Advance games.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#2f4a2a,#141d12);--shell:light-dark(#e9dfc6,#3a3628);--ink:light-dark(#1d2418,#ece4cc);--accent:#e8a33d}
@@ -494,7 +494,7 @@ class Battle extends Phaser.Scene{
       for(let y=8;y<110;y+=14)this.add.rectangle(0,y,240,1,0x1d120a).setOrigin(0).setDepth(0.5);
       this.add.ellipse(180,80,96,22,0x4a3220).setDepth(0.6);this.add.ellipse(64,132,150,36,0x4a3220).setDepth(0.6)}
     this.goose.setDepth(1);
-    this.foeBar=this.panel(6,6,this.foe.name);
+    this.foeBar=this.panel(6,6,this.foe.name,false,true);
     this.fireFx=this.def.boss?this.add.rectangle(0,0,240,160,0xff5a1a,0.2).setOrigin(0).setDepth(2).setVisible(false):null;
     if(this.fireFx){this.fireFx.setDepth(1.5);this.tweens.add({targets:this.fireFx,alpha:0.45,duration:400,yoyo:true,repeat:-1})}
     this.heroBar=this.panel(126,88,'Sisu',true);this.heroBar.name.setColor('#f2d06b');
@@ -511,17 +511,19 @@ class Battle extends Phaser.Scene{
     this.events.once('shutdown',()=>{bus.removeEventListener('dir',this.onDir);bus.removeEventListener('act',this.onAct)});
     this.say([this.def.intro],()=>this.menu());
   }
-  panel(x,y,name,showNum){
+  panel(x,y,name,showNum,barNum){
     this.add.rectangle(x,y,108,26,0x10140c,0.88).setOrigin(0).setStrokeStyle(1,0xe8dfc6).setDepth(2);
     const nm=this.add.text(x+6,y+4,name,{fontFamily:FONT,fontSize:'8px',color:'#fff'}).setDepth(2);
-    this.add.rectangle(x+6,y+16,96,5,0x3a3a36).setOrigin(0).setDepth(2);
-    const bar=this.add.rectangle(x+6,y+16,96,5,0x5cc65c).setOrigin(0).setDepth(2);
-    const num=showNum?this.add.text(x+102,y+4,'',{fontFamily:FONT,fontSize:'8px',color:'#e8dfc6'}).setOrigin(1,0).setDepth(2):null;
-    return {bar,num,name:nm};
+    const w=barNum?54:96;
+    this.add.rectangle(x+6,y+16,w,5,0x3a3a36).setOrigin(0).setDepth(2);
+    const bar=this.add.rectangle(x+6,y+16,w,5,0x5cc65c).setOrigin(0).setDepth(2);
+    const num=showNum?this.add.text(x+102,y+4,'',{fontFamily:FONT,fontSize:'8px',color:'#e8dfc6'}).setOrigin(1,0).setDepth(2)
+      :barNum?this.add.text(x+102,y+14,'',{fontFamily:FONT,fontSize:'8px',color:'#e8dfc6'}).setOrigin(1,0).setDepth(2):null;
+    return {bar,num,name:nm,w};
   }
   setBar(p,hp,max){
     const f=Math.max(0,hp)/max;
-    this.tweens.add({targets:p.bar,width:96*f,duration:300});
+    this.tweens.add({targets:p.bar,width:p.w*f,duration:300});
     p.bar.fillColor=f>0.5?0x5cc65c:f>0.2?0xe8c13d:0xd9483b;
     if(p.num)p.num.setText(Math.max(0,hp)+'/'+max);
   }
