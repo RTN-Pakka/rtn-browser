@@ -69,16 +69,17 @@ document.querySelectorAll('.controls button').forEach(b=>{
 const SAVEKEY='rtn-browser-save-1';
 let stored=null;try{stored=JSON.parse(localStorage.getItem(SAVEKEY)||'null')}catch(e){}
 const saved=window.claude?.hot?.data??stored??{};
-const hero={hp:saved.hp??30,max:saved.max??30,markka:saved.markka??0,vihta:saved.vihta??0,tools:saved.tools??{},berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,meat:saved.meat??0,hides:saved.hides??0,roasts:saved.roasts??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
+const hero={hp:saved.hp??30,max:saved.max??30,sisu:saved.sisu??3,maxSisu:saved.maxSisu??3,coffee:saved.coffee??0,markka:saved.markka??0,vihta:saved.vihta??0,tools:saved.tools??{},berries:saved.berries??3,feathers:saved.feathers??0,pelts:saved.pelts??0,scrap:saved.scrap??0,meat:saved.meat??0,hides:saved.hides??0,roasts:saved.roasts??0,gear:saved.gear??[],flags:saved.flags??{},taken:saved.taken??{}};
 const NAMES={berries:'berries',feathers:'goose feather',pelts:'fox pelt',scrap:'homestead scrap',meat:'capercaillie meat',hides:'badger hide',roasts:'roast capercaillie'};
 const AREAS={hinterlands:{name:'Hinterlands',grass:'goose',sauna:'My grandfather built one at the forest edge, down in the south-west corner.'},
   forest:{name:'Forest',grass:'capercaillie',maps:['spruce_woods'],sauna:'There is an old sauna somewhere in these woods, if you look hard enough.'}};
 const areaOf=m=>Object.keys(AREAS).find(a=>(AREAS[a].maps||[]).includes(m))||'hinterlands';
 const ROAST=20;
 const SHOP={
-  buy:[{k:'vihta',name:'Birch vihta',price:35,desc:'For a big sauna löyly'},
+  buy:[{k:'vihta',name:'Birch vihta',price:35,desc:'Sauna: refills Sisu (max 3)'},
+       {k:'coffee',name:'Coffee',price:20,desc:'Drink from the bag: +1 Sisu'},
        {k:'axe',name:'Axe',price:200,desc:'Cuts fallen trees (Forest)'}],
-  sell:[{k:'feathers',name:'Goose feather',price:6},{k:'pelts',name:'Fox pelt',price:10},{k:'scrap',name:'Homestead scrap',price:5},{k:'meat',name:'Meat',price:8,area:'forest'},{k:'hides',name:'Badger hide',price:12,area:'forest'}]
+  sell:[{k:'feathers',name:'Goose feather',price:6,area:'hinterlands'},{k:'pelts',name:'Fox pelt',price:10,area:'hinterlands'},{k:'scrap',name:'Homestead scrap',price:5,area:'hinterlands'},{k:'meat',name:'Meat',price:8,area:'forest'},{k:'hides',name:'Badger hide',price:12,area:'forest'}]
 };
 const GEAR={
   nail_club:{name:'Nail club',atk:3,cost:{scrap:5},desc:'+3 attack'},
@@ -97,7 +98,7 @@ const FOES={
     loot:()=>{hero.pelts++;return 'You got a fox pelt.'},lose:'The fox bites hard and you stumble back...',
     turn(b,f){const r=Math.random();
       if(f.hp<f.max*0.3&&r<0.35){b.say(['The fox slips away into the undergrowth!'],()=>b.end('escaped'));return}
-      if(r<0.22){f.sly=1;b.say(['The fox circles you, staying out of reach.','It will be harder to aim at.'],()=>b.menu());return}
+      if(r<0.22){f.sly=1;b.say(['The fox circles you, staying out of reach.','It will be harder to hit.'],()=>b.menu());return}
       const p=r>0.72;b.attack(p?'The fox pounces at you!':'The fox bites!',p?rnd(6,9):rnd(4,6))}},
   capercaillie:{name:'Capercaillie',tex:'capB',scale:1,y:55,hp:24,the:'The capercaillie',bg:'forest',intro:'A capercaillie bursts up from the undergrowth!',dodge:'The capercaillie flaps out of the way!',block:'The capercaillie blocks your path, wings spread!',
     loot:()=>{hero.meat++;return 'You got capercaillie meat.'},lose:'The capercaillie batters you with its wings...',
@@ -110,7 +111,7 @@ const FOES={
     turn(b,f){const r=Math.random();
       if(r<0.2&&!f.dig){f.dig=1;b.say(['The badger hunkers down in its thick fur.','Your next hit will do less damage.'],()=>b.menu());return}
       const p=r>0.7;b.attack(p?'The badger lunges and bites!':'The badger claws at you!',p?rnd(6,8):rnd(5,7))}},
-  riihitonttu:{name:'Riihitonttu',tex:'tonttuBattle',fallback:'riihitonttu_south',scale:2,y:54,hp:60,the:'Riihitonttu',boss:true,noEat:true,noFlee:true,
+  riihitonttu:{name:'Riihitonttu',tex:'tonttuBattle',fallback:'riihitonttu_south',scale:2,y:54,hp:80,the:'Riihitonttu',boss:true,noEat:true,noFlee:true,
     intro:'"MY riihi. OUT."',dodge:'Riihitonttu ducks behind a sheaf!',block:'',
     loot:()=>{hero.flags.riihitonttu=1;hero.markka+=100;return 'Riihitonttu drops his torch, mutters something very rude, and vanishes into the rafters. You find 100 markka in the straw.'},
     lose:'The smoke is too much. You stagger out of the barn...',
@@ -250,9 +251,9 @@ class World extends Phaser.Scene{
     if(!this.hooked){this.hooked=1;this.events.on('resume',()=>{Object.keys(touch).forEach(k=>touch[k]=false);this.busy=false;if(this.beast){this.beast.destroy();this.beast=null}if(this.bossNpc&&hero.flags[this.bossNpc.key]){const b=this.bossNpc;this.tweens.add({targets:b.s,alpha:0,y:b.s.y-20,duration:600,onComplete:()=>b.s.destroy()});b.z.destroy();this.npcs=this.npcs.filter(n=>n!==b)}this.bossNpc=null;this.cameras.main.fadeIn(250);this.hud();this.save()})}
   }
   idle(){this.p.anims.stop();this.p.setFrame({down:0,up:7,left:14,right:21}[this.face])}
-  state(){return {v:1,map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,max:hero.max,markka:hero.markka,vihta:hero.vihta,tools:hero.tools,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,meat:hero.meat,hides:hero.hides,roasts:hero.roasts,gear:hero.gear,flags:hero.flags,taken:hero.taken,picked}}
+  state(){return {v:1,map:this.mapName,x:this.p.x,y:this.p.y,face:this.face,hp:hero.hp,max:hero.max,sisu:hero.sisu,maxSisu:hero.maxSisu,coffee:hero.coffee,markka:hero.markka,vihta:hero.vihta,tools:hero.tools,berries:hero.berries,feathers:hero.feathers,pelts:hero.pelts,scrap:hero.scrap,meat:hero.meat,hides:hero.hides,roasts:hero.roasts,gear:hero.gear,flags:hero.flags,taken:hero.taken,picked}}
   save(){try{localStorage.setItem(SAVEKEY,JSON.stringify(this.state()))}catch(e){}}
-  hud(){const p=['HP '+hero.hp+'/'+hero.max,hero.markka+' mk','berries '+hero.berries];if(hero.vihta)p.push('vihta');if(hero.tools.axe)p.push('axe');if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);if(hero.meat)p.push('meat '+hero.meat);if(hero.roasts)p.push('roasts '+hero.roasts);if(hero.hides)p.push('hides '+hero.hides);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ');this.dirty=1}
+  hud(){const p=['HP '+hero.hp+'/'+hero.max,'Sisu '+hero.sisu,hero.markka+' mk','berries '+hero.berries];if(hero.vihta)p.push('vihta '+hero.vihta);if(hero.coffee)p.push('coffee '+hero.coffee);if(hero.tools.axe)p.push('axe');if(hero.scrap)p.push('scrap '+hero.scrap);if(hero.pelts)p.push('pelts '+hero.pelts);if(hero.feathers)p.push('feathers '+hero.feathers);if(hero.meat)p.push('meat '+hero.meat);if(hero.roasts)p.push('roasts '+hero.roasts);if(hero.hides)p.push('hides '+hero.hides);hero.gear.forEach(g=>p.push(GEAR[g].name.toLowerCase()));this.pos.textContent=p.join(' · ');this.dirty=1}
   act(){
     if(this.menu){this.menuPick();return}
     if(this.dialog){this.dialog.i++;this.dialog.i<this.dialog.lines.length?this.box.show((this.dialog.who?this.dialog.who+': ':'')+this.dialog.lines[this.dialog.i],this.dialog.y):this.endTalk();return}
@@ -294,26 +295,28 @@ class World extends Phaser.Scene{
     C.add(this.add.rectangle(6,6,228,148,0x10140c,1).setOrigin(0).setStrokeStyle(1,0xe8dfc6));
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,who+"'s shop",'#e8a33d');T(226,13,hero.markka+' mk','#f2d06b').setOrigin(1,0);
-    const opts=[],rows=[];let y=26;
-    const row=(label,price,ok,o)=>{rows.push({cur:T(14,y,' '),name:T(26,y,label,ok?'#fff':'#8a8a80')});if(price!=null)T(226,y,price,ok?'#f2d06b':'#8a8a80').setOrigin(1,0);opts.push(o);y+=11};
-    T(14,y,'Buy','#bfe3a0');y+=11;
-    SHOP.buy.forEach(b=>{const owned=b.k==='axe'?hero.tools.axe:hero.vihta>0;
-      row(b.name,owned?'have':b.price+' mk',!owned&&hero.markka>=b.price,{f:()=>this.buy(who,b),desc:owned?(b.k==='axe'?'You already have an axe.':'You already carry a vihta.'):b.desc})});
-    y+=2;T(14,y,'Sell','#bfe3a0');y+=11;
-    SHOP.sell.filter(s=>!s.area||s.area===areaOf(this.mapName)||hero[s.k]>0).forEach(s=>{const need=Object.entries(GEAR).find(([k,g])=>g.cost[s.k]&&!hero.gear.includes(k));
+    const opts=[],rows=[];let y=24;
+    const row=(label,price,ok,o)=>{rows.push({cur:T(14,y,' '),name:T(26,y,label,ok?'#fff':'#8a8a80')});if(price!=null)T(226,y,price,ok?'#f2d06b':'#8a8a80').setOrigin(1,0);opts.push(o);y+=10};
+    T(14,y,'Buy','#bfe3a0');y+=10;
+    SHOP.buy.forEach(b=>{const owned=b.k==='axe'?hero.tools.axe:b.k==='vihta'?hero.vihta>=3:false,lbl=b.k==='axe'?b.name:b.name+' x'+hero[b.k];
+      row(lbl,owned?'have':b.price+' mk',!owned&&hero.markka>=b.price,{f:()=>this.buy(who,b),desc:owned?(b.k==='axe'?'You already have an axe.':'You can carry 3 vihtas.'):b.desc})});
+    y+=2;T(14,y,'Sell','#bfe3a0');y+=10;
+    SHOP.sell.filter(s=>s.area===areaOf(this.mapName)||hero[s.k]>0).forEach(s=>{const need=Object.entries(GEAR).find(([k,g])=>g.cost[s.k]&&!hero.gear.includes(k));
       row(s.name+' x'+hero[s.k],s.price+' mk',hero[s.k]>0,{f:()=>this.sell(who,s),desc:need&&hero[s.k]?'Keep for the '+GEAR[need[0]].name.toLowerCase():'Melis pays '+s.price+' mk each.'})});
     y+=2;row('Leave',null,true,{f:()=>this.closeMenu(who+': Come back any time.'),desc:''});
-    const info=T(14,140,'','#e8dfc6');
+    const info=T(14,141,'','#e8dfc6');
     this.menu={kind:'shop',opts,cur,C,rows,info:()=>info.setText(msg||this.menu.opts[this.menu.cur].desc)};
     this.drawMenu();msg=null;
   }
   buy(who,b){const cur=this.menu.cur;
-    const owned=b.k==='axe'?hero.tools.axe:hero.vihta>0;
-    if(owned||hero.markka<b.price)return this.shopMenu(who,owned?(b.k==='axe'?'You already have an axe.':'One vihta at a time.'):'Not enough markka.',cur);
+    const owned=b.k==='axe'?hero.tools.axe:b.k==='vihta'?hero.vihta>=3:false;
+    if(owned||hero.markka<b.price)return this.shopMenu(who,owned?(b.k==='axe'?'You already have an axe.':'You can carry 3 vihtas.'):'Not enough markka.',cur);
     hero.markka-=b.price;
     if(b.k==='axe'){hero.tools.axe=1;this.hud();return this.shopMenu(who,'You bought the axe!',cur)}
-    hero.vihta++;this.hud();
-    this.closeMenu();this.lines(who,['A fresh birch vihta. Going to the sauna, then?',AREAS[areaOf(this.mapName)].sauna,'A löyly with a proper vihta makes you tougher. Once in each land, mind.']);
+    if(b.k==='coffee'){hero.coffee++;this.hud();return this.shopMenu(who,'Fresh coffee! +1 in your bag.',cur)}
+    hero.vihta++;this.hud();const hk='vihta_'+areaOf(this.mapName);
+    if(hero.flags[hk])return this.shopMenu(who,'A fresh birch vihta for you.',cur);
+    hero.flags[hk]=1;this.closeMenu();this.lines(who,['A fresh birch vihta. Going to the sauna, then?',AREAS[areaOf(this.mapName)].sauna,'A löyly with a vihta brings back all your sisu.','And the first one in each land makes you tougher, too.']);
   }
   sell(who,s){const cur=this.menu.cur;
     if(!hero[s.k])return this.shopMenu(who,'You have none to sell.',cur);
@@ -329,15 +332,15 @@ class World extends Phaser.Scene{
   }
   sauna(){
     this.busy=true;this.p.body.setVelocity(0);this.idle();clearTimeout(this.t);this.box.hide();
-    const key='sauna_'+areaOf(this.mapName),bonus=!hero.flags[key]&&hero.vihta>0;
+    const key='sauna_'+areaOf(this.mapName),bonus=!hero.flags[key];
     const cam=this.cameras.main;cam.fadeOut(500,255,255,255);
     cam.once('camerafadeoutcomplete',()=>{
       let L;
-      if(bonus){hero.vihta--;hero.flags[key]=1;hero.max+=10;hero.hp=hero.max;
-        L=['You throw water on the stones. Tsssss...','You whisk yourself with the birch vihta.','The löyly goes deep into your bones.','Max HP +10! ('+hero.max+')']}
-      else{hero.hp=hero.max;
-        L=['You throw water on the stones. Tsssss...','The warm löyly soothes you. HP fully restored.'];
-        if(!hero.flags[key])L.push('A proper birch vihta would make this löyly something special.')}
+      L=['You throw water on the stones. Tsssss...'];
+      if(hero.vihta>0){hero.vihta--;L.push('You whisk yourself with the birch vihta.');
+        if(bonus){hero.flags[key]=1;hero.max+=10;L.push('The löyly goes deep into your bones.','Max HP +10! ('+hero.max+')')}
+        hero.hp=hero.max;hero.sisu=hero.maxSisu;L.push('HP and Sisu fully restored.')}
+      else{hero.hp=hero.max;L.push('The warm löyly soothes you. HP fully restored.','A birch vihta would bring back your Sisu'+(hero.flags[key]?'.':', and more.'))}
       this.hud();this.save();cam.fadeIn(600,255,255,255);
       cam.once('camerafadeincomplete',()=>this.lines(null,L))});
   }
@@ -349,19 +352,20 @@ class World extends Phaser.Scene{
     const T=(x,y,t,c='#fff')=>{const o=this.add.text(x,y,t,{fontFamily:FONT,fontSize:'8px',color:c});C.add(o);return o};
     T(14,13,'Bag','#e8a33d');T(224,13,'HP '+hero.hp+'/'+hero.max,hero.hp<hero.max/3?'#e88a6a':'#9fe08a').setOrigin(1,0);
     T(120,13,hero.markka+' mk','#f2d06b').setOrigin(0.5,0);
-    const inv=[['Berries x'+hero.berries,hero.berries],['Roasts x'+hero.roasts,hero.roasts],['Scrap x'+hero.scrap,hero.scrap],['Fox pelts x'+hero.pelts,hero.pelts],['Feathers x'+hero.feathers,hero.feathers],['Meat x'+hero.meat,hero.meat],['Hides x'+hero.hides,hero.hides],['Vihta x'+hero.vihta,hero.vihta],['Axe',hero.tools.axe?1:0]].filter(r=>r[1]>0);
-    inv.forEach((r,i)=>T(14+(i%2)*110,28+Math.floor(i/2)*11,r[0]));
+    const inv=[['Sisu '+hero.sisu+'/'+hero.maxSisu,1],['Berries x'+hero.berries,hero.berries],['Roasts x'+hero.roasts,hero.roasts],['Scrap x'+hero.scrap,hero.scrap],['Fox pelts x'+hero.pelts,hero.pelts],['Feathers x'+hero.feathers,hero.feathers],['Meat x'+hero.meat,hero.meat],['Hides x'+hero.hides,hero.hides],['Vihta x'+hero.vihta,hero.vihta],['Coffee x'+hero.coffee,hero.coffee],['Axe',hero.tools.axe?1:0]].filter(r=>r[1]>0);
+    inv.forEach((r,i)=>T(14+(i%2)*110,26+Math.floor(i/2)*10,r[0],i===0?'#f2d06b':'#fff'));
     if(!inv.length)T(14,30,'Empty','#8a8a80');
-    const gy=32+Math.max(Math.ceil(inv.length/2),1)*11;
-    T(14,gy,'Gear:','#bfe3a0');const GS={nail_club:'Nail club',fox_vest:'Fox vest',badger_cap:'Badger cap'};(hero.gear.length?hero.gear.map(g=>GS[g]||GEAR[g].name):['none']).forEach((g,i)=>T(62+(i%2)*82,gy+Math.floor(i/2)*11,g,'#bfe3a0'));
-    const opts=[{l:'Berries',f:()=>this.eat()},{l:'Roast',f:()=>this.eat('roast')},{l:'New game',f:()=>{this.closeMenu();this.choice('Start a new game? Everything will be lost.','Game',()=>{try{localStorage.removeItem(SAVEKEY)}catch(e){}this.wiped=1;location.reload()},()=>{},1)}},{l:'Close',f:()=>this.closeMenu()}];
-    const rows=opts.map((o,i)=>({cur:T(14+(i%2)*110,118+Math.floor(i/2)*11,' '),name:T(26+(i%2)*110,118+Math.floor(i/2)*11,o.l)}));
+    const gy=30+Math.ceil(inv.length/2)*10;
+    T(14,gy,'Gear:','#bfe3a0');const GS={nail_club:'Nail club',fox_vest:'Fox vest',badger_cap:'Badger cap'};(hero.gear.length?hero.gear.map(g=>GS[g]||GEAR[g].name):['none']).forEach((g,i)=>T(62+(i%2)*82,gy+Math.floor(i/2)*10,g,'#bfe3a0'));
+    const opts=[{l:'Berries',f:()=>this.eat()},{l:'Roast',f:()=>this.eat('roast')},{l:'Coffee',f:()=>this.eat('coffee')},{l:'New game',f:()=>{this.closeMenu();this.choice('Start a new game? Everything will be lost.','Game',()=>{try{localStorage.removeItem(SAVEKEY)}catch(e){}this.wiped=1;location.reload()},()=>{},1)}},{l:'Close',f:()=>this.closeMenu()}];
+    const rows=opts.map((o,i)=>({cur:T(14+(i%2)*110,106+Math.floor(i/2)*11,' '),name:T(26+(i%2)*110,106+Math.floor(i/2)*11,o.l)}));
     T(14,142,msg||'The game saves itself.',msg?'#e8dfc6':'#8a8a80');
     this.menu={kind:'bag',opts,cur:0,C,rows};this.drawMenu();
   }
   eat(kind){
     let msg;const r=kind==='roast',have=r?hero.roasts:hero.berries;
-    if(!have)msg=r?'You have no roasts.':'You have no berries.';
+    if(kind==='coffee'){if(!hero.coffee)msg='You have no coffee.';else if(hero.sisu>=hero.maxSisu)msg='Your Sisu is already full.';else{hero.coffee--;hero.sisu++;msg='Strong coffee! +1 Sisu'}}
+    else if(!have)msg=r?'You have no roasts.':'You have no berries.';
     else if(hero.hp>=hero.max)msg='You are not hungry.';
     else{const h=Math.min(r?ROAST:10,hero.max-hero.hp);if(r)hero.roasts--;else hero.berries--;hero.hp+=h;msg='Yum! +'+h+' HP';}
     const cur=this.menu.cur;this.menu.C.destroy();this.menu=null;this.bag(msg);this.menu.cur=cur;this.drawMenu();this.hud();
@@ -493,9 +497,9 @@ class Battle extends Phaser.Scene{
     this.foeBar=this.panel(6,6,this.foe.name);
     this.fireFx=this.def.boss?this.add.rectangle(0,0,240,160,0xff5a1a,0.2).setOrigin(0).setDepth(2).setVisible(false):null;
     if(this.fireFx){this.fireFx.setDepth(1.5);this.tweens.add({targets:this.fireFx,alpha:0.45,duration:400,yoyo:true,repeat:-1})}
-    this.heroBar=this.panel(126,88,'Hunter',true);
+    this.heroBar=this.panel(126,88,'Sisu',true);this.heroBar.name.setColor('#f2d06b');
     this.box=msgBox(this);this.box.box.setFillStyle(0x10140c,1);
-    this.opts=['Strike','Aimed shot','Berries','Flee'];
+    this.opts=['Strike','Sisu strike','Berries','Flee'];
     this.optT=this.opts.map((o,i)=>this.add.text(20+(i%2)*110,128+Math.floor(i/2)*14,o,{fontFamily:FONT,fontSize:'8px',color:'#fff'}).setDepth(12).setVisible(false).setInteractive().on('pointerdown',()=>{if(this.state==='menu'){this.cur=i;this.pick()}}));
     this.arrow=this.add.text(0,0,'>',{fontFamily:FONT,fontSize:'8px',color:'#e8a33d'}).setDepth(12).setVisible(false);
     this.cur=0;this.state='busy';
@@ -509,11 +513,11 @@ class Battle extends Phaser.Scene{
   }
   panel(x,y,name,showNum){
     this.add.rectangle(x,y,108,26,0x10140c,0.88).setOrigin(0).setStrokeStyle(1,0xe8dfc6).setDepth(2);
-    this.add.text(x+6,y+4,name,{fontFamily:FONT,fontSize:'8px',color:'#fff'}).setDepth(2);
+    const nm=this.add.text(x+6,y+4,name,{fontFamily:FONT,fontSize:'8px',color:'#fff'}).setDepth(2);
     this.add.rectangle(x+6,y+16,96,5,0x3a3a36).setOrigin(0).setDepth(2);
     const bar=this.add.rectangle(x+6,y+16,96,5,0x5cc65c).setOrigin(0).setDepth(2);
     const num=showNum?this.add.text(x+102,y+4,'',{fontFamily:FONT,fontSize:'8px',color:'#e8dfc6'}).setOrigin(1,0).setDepth(2):null;
-    return {bar,num};
+    return {bar,num,name:nm};
   }
   setBar(p,hp,max){
     const f=Math.max(0,hp)/max;
@@ -521,7 +525,7 @@ class Battle extends Phaser.Scene{
     p.bar.fillColor=f>0.5?0x5cc65c:f>0.2?0xe8c13d:0xd9483b;
     if(p.num)p.num.setText(Math.max(0,hp)+'/'+max);
   }
-  refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.opts[2]=this.fire?'Beat flames':hero.roasts?'Roast':'Berries';this.optT[2].setText(this.fire?'Beat flames':hero.roasts?'Roast x'+hero.roasts:'Berries x'+hero.berries);if(this.fireFx)this.fireFx.setVisible(!!this.fire)}
+  refresh(){this.setBar(this.foeBar,this.foe.hp,this.foe.max);this.setBar(this.heroBar,hero.hp,hero.max);this.heroBar.name.setText('Sisu '+hero.sisu);this.opts[2]=this.fire?'Beat flames':hero.roasts?'Roast':'Berries';this.optT[2].setText(this.fire?'Beat flames':hero.roasts?'Roast x'+hero.roasts:'Berries x'+hero.berries);if(this.fireFx)this.fireFx.setVisible(!!this.fire)}
   pose(k){if(this.textures.exists(k)){this.goose.setTexture(k);this.posed=true}}
   menu(){
     if(this.posed){this.posed=false;this.goose.setTexture(this.textures.exists(this.def.tex)?this.def.tex:this.def.fallback)}
@@ -550,10 +554,14 @@ class Battle extends Phaser.Scene{
     if(this.state!=='menu')return;
     const f=this.foe,o=this.opts[this.cur];
     const dg=v=>{if(f.dig){f.dig=0;return Math.ceil(v/2)}return v};
-    if(o==='Strike'){const d=dg(rnd(4,7)+ATK());
+    if(o==='Strike'&&(f.sly||this.smoke)&&Math.random()<(f.sly?0.4:0.35)){f.sly=0;
+      this.say([()=>this.lunge(this.hunter,14,-8),this.smoke?'You swing blindly through the smoke...':'You lunge...',this.def.dodge],()=>this.after());return}
+    if(o==='Strike'){const d=dg(rnd(4,7)+ATK());f.sly=0;
       this.say([()=>this.lunge(this.hunter,14,-8),hero.gear.includes('nail_club')?'You swing your nail club!':'You strike with your knife!',()=>{f.hp-=d;this.hit(this.goose);this.refresh()},this.def.the+' takes '+d+' damage.'],()=>this.after())}
-    else if(o==='Aimed shot'){const ok=Math.random()<(f.sly||this.smoke?0.45:0.7),d=ok?dg(rnd(8,12)+ATK()):0;f.sly=0;
-      this.say(['You steady your aim...',ok?()=>{f.hp-=d;this.hit(this.goose);this.refresh()}:()=>{},ok?'A clean hit! '+d+' damage.':this.def.dodge],()=>this.after())}
+    else if(o==='Sisu strike'){
+      if(hero.sisu<=0){this.say(['You have no Sisu left.'],()=>this.menu());return}
+      const d=dg(2*(rnd(4,7)+ATK()));hero.sisu--;f.sly=0;
+      this.say(['You grit your teeth and summon your sisu!',()=>{this.refresh();this.lunge(this.hunter,18,-10)},()=>{f.hp-=d;this.hit(this.goose,true);this.refresh()},'A mighty blow! '+d+' damage.'],()=>this.after())}
     else if(o==='Beat flames'){this.fire=false;this.smoke=false;this.refresh();this.say(['You beat out the flames with your jacket.','The smoke clears.'],()=>this.foeTurn())}
     else if(o==='Roast'){
       if(this.def.noEat){this.say(['No time to eat now!'],()=>this.menu());return}
@@ -581,7 +589,8 @@ class Battle extends Phaser.Scene{
     this.say(L,()=>hero.hp<=0?this.end('lose'):this.menu())
   }
   end(how){
-    const D=this.def,loot=how==='win'?D.loot():'',lines={win:[()=>this.tweens.add({targets:this.goose,alpha:0,y:D.y-18,duration:500}),D.the+' is defeated!',loot],
+    const D=this.def,loot=how==='win'?D.loot():'',grit=how==='win'&&hero.sisu<hero.maxSisu&&Math.random()<0.15;if(grit)hero.sisu++;
+    const lines={win:[()=>this.tweens.add({targets:this.goose,alpha:0,y:D.y-18,duration:500}),D.the+' is defeated!',loot].concat(grit?['The win steels your nerve. +1 Sisu']:[]),
       flee:['You got away safely.'],escaped:[()=>this.tweens.add({targets:this.goose,alpha:0,x:260,duration:500})],
       lose:[D.lose,()=>{hero.hp=hero.max},'You wake up back at the farmyard.']}[how];
     this.say(lines,()=>{
